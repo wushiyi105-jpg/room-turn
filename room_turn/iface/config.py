@@ -2,6 +2,7 @@
 
 PRODUCT = {
   "name": "Room Turn",
+  "scope": "local",
   "slug": "room-turn",
   "pkg": "room_turn",
   "cn": "客房交接",
