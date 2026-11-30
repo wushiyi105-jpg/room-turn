@@ -1,27 +1,51 @@
-# UI 证据
+# UI 证据 · v0.1.3
 
-本仓 8 张真实浏览器截图，均由 Playwright 驱动 Chrome、按 CSS 视口尺寸截取。
+本仓 18 张截图由 Playwright 驱动 Microsoft Edge、按真实 CSS 视口截取（`full_page=True`），不是效果图，也不是旧版截图复用。截图脚本 `scripts/capture_ui.py` 可复跑；指标与 SHA-256 在 `assets/evidence/room-turn-v0.1.3-ui.json`（生成时间 2026-11-30 16:51 +08）。
 
-| 文件 | 视口 | 页面 |
+## 截图清单
+
+| 文件 | 视口 | 页面与检查点 |
 | --- | --- | --- |
-| `assets/shots/room-turn-landing-1280.png` | 1280×900 | 落地页 |
-| `assets/shots/room-turn-workbench-1280.png` | 1280×900 | 工作台 |
-| `assets/shots/room-turn-workbench-768.png` | 768×900 | 工作台 |
-| `assets/shots/room-turn-workbench-390.png` | 390×900 | 工作台 |
-| `assets/shots/room-turn-workbench-360.png` | 360×900 | 工作台 |
-| `assets/shots/room-turn-result-1280.png` | 1280×900 | 结果详情 |
-| `assets/shots/room-turn-result-390.png` | 390×900 | 结果详情 |
-| `assets/shots/room-turn-settings-390.png` | 390×900 | 设置 |
+| `room-turn-v0.1.3-landing-1280.png` | 1280×900 | 落地页；样例 5 间房，2 临近入住 / 1 返工 / 1 可交 / 1 重复签到。 |
+| `room-turn-v0.1.3-workbench-1280.png` | 1280×900 | 建单工作台；最近日单已出现，样例日可从按钮打开。 |
+| `room-turn-v0.1.3-session-1280.png` | 1280×900 | 今日客房；按入住时间排房，显示剩余时间、进度、验收次数与阻塞。 |
+| `room-turn-v0.1.3-room-103-1280.png` | 1280×900 | 103 早到：14:40 入住，仅剩 50 分钟，2 项待检查。 |
+| `room-turn-v0.1.3-room-102-rework-1280.png` | 1280×900 | 102 上次验收失败：返工次数 1，保留 fail 检查。 |
+| `room-turn-v0.1.3-room-105-duplicate-1280.png` | 1280×900 | 105 重复签到：未核对前交房阻塞。 |
+| `room-turn-v0.1.3-session-confirmed-1280.png` | 1280×900 | 101 已交房；房间卡出现交房人/时间并锁定。 |
+| `room-turn-v0.1.3-blocked-400-1280.png` | 1280×900 | 103 必要项未完成时提交通过验收：400 保留页并提示具体未通过项。 |
+| `room-turn-v0.1.3-room-102-photo-1280.png` | 1280×900 | 102 上传验收照片后通过复验：fail+pass 两条记录，照片可回看。 |
+| `room-turn-v0.1.3-stale-409-1280.png` | 1280×900 | 旧 revision=1 提交：409 页面已更新，不静默覆盖。 |
+| `room-turn-v0.1.3-handover-1280.png` | 1280×900 | 可打印交房单；101 已交房、102 待交房，未交房原因与签字位齐全。 |
+| `room-turn-v0.1.3-records-1280.png` | 1280×900 | 交房记录：新日单列表；旧 CSV 记录入口保留（临时证据库无旧记录）。 |
+| `room-turn-v0.1.3-session-390.png` | 390×844 | 手机 390：单列房间卡，无横向溢出。 |
+| `room-turn-v0.1.3-room-103-390.png` | 390×844 | 手机 390：清单与验收表单单列。 |
+| `room-turn-v0.1.3-handover-390.png` | 390×844 | 手机 390：交房单表格收窄，保留全部列。 |
+| `room-turn-v0.1.3-blank-390.png` | 390×844 | 手机 390 空白日：空态说明与补录入口。 |
+| `room-turn-v0.1.3-records-390.png` | 390×844 | 手机 390 交房记录：样例日与空白日都在，时间本地化。 |
+| `room-turn-v0.1.3-focus-390x520.png` | 390×520 | 手机键盘高度：备注输入框聚焦，表单不被遮挡。 |
+
+18 张全部满足 `scrollWidth <= innerWidth`，即正文无横向溢出。
 
 ## 已核对的交互
 
-- 工作台点「填入样例」后提交，落结果页；同一份结果供页面与 CSV / Markdown 导出。
-- 结果页保留输入回看、异常清单和导出按钮。
-- 设置页显示身份、默认单位与模型 Key 掩码；保存路径为 `data/settings.json`。
-- 360 / 390 下主按钮 48px 高，表格可横滑，正文不横向溢出。
+- 工作台「打开样例日」进入 `/app/sessions/{id}`；首屏显示 5 间房、2 间临近入住、1 间返工、1 间可交、0 间已交。
+- 103 早到卡显示「剩余 50 分钟」和 2 项待检查；105 重复签到显示阻塞；102 保留上次 fail 检查。
+- 102 补全清洁项后上传异常照片并通过复验，页面保留 fail + pass 两条检查记录和照片链接。
+- 101 交房后显示交房人「本机前台」和本地时间，清单入口锁定；再次提交清单返回 400「已交房」。
+- 旧 revision 1 提交返回 409「页面已更新（2），请刷新后再提交」，页面不丢失输入。
+- 交房单 1280 和 390 都保留房间、入住/退房、清洁/验收次数、未交房原因、交房人/时间与主管/前台签字位。
+- 手机 390 的清单与验收表单为单列；390×520 聚焦备注时输入框仍在视口内。
+
+## 导出与照片证据
+
+- `assets/evidence/room-turn-v0.1.3-handover.csv`：样例日逐房交房记录。
+- `assets/evidence/room-turn-v0.1.3-handover.md`：组合交房单，含未交房原因和检查记录。
+- `assets/evidence/room-turn-v0.1.3-uploaded-photo.png`：实际上传并通过 `/photos/` 回看的 PNG。
+- `assets/evidence/room-turn-v0.1.3-ui.json`：18 张截图的宽高、scroll/inner width、SHA-256、HTTP 200/400/409 检查与全部断言。
 
 ## 未覆盖
 
-- 真实用户试用、真实模型连接、弱网和手机键盘展开仍需实测。
-> **v0.1.1 证据边界**：本文件中的截图来自 v0.1.0 主布局，仅用于产品结构参考；v0.1.1 新增的模型设置页与 AI 助手页尚未重截。不要把旧截图当作 v0.1.1 的 UI 验收证据。真实模型连接和真实用户试用均未进行。
-
+- 真实住客/门店用户试用、真实模型连接、弱网和实体打印机未实测。
+- 截图中的 5 间房和异常照片是合成种子；没有把它冒充真实住客或真实门店记录。
+- 打印版式已用浏览器打印样式检查，但未连接实体打印机做纸张走纸验证。

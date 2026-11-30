@@ -13,7 +13,7 @@ jobs:
       - name: pytest with JUnit
         run: |
           set -o pipefail
-          uv run pytest -q --junitxml=pytest.xml 2>&1 | tee pytest.log
+          uv run pytest -q --cov=room_turn --cov-report=term-missing --cov-report=xml:coverage.xml --junitxml=pytest.xml 2>&1 | tee pytest.log
       - name: Test counts
         if: always()
         run: |
@@ -45,4 +45,5 @@ jobs:
           path: |
             pytest.xml
             pytest.log
+            coverage.xml
       - run: uv run alembic upgrade head

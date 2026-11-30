@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}{{ room.room }} {{ room.name }} · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <a class="backlink" href="/app/sessions/{{ rec.id }}">← 今日客房</a>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  {% if notice %}<div class="alert ok">{{ notice }}</div>{% endif %}
+  <section class="session-hero room-hero">
+    <div>
+      <span class="rule">{{ report.property }} · {{ report.turn_date }}</span>
+      <h1><span class="room-no large">{{ room.room }}</span> {{ room.name }}</h1>
+      <p class="deck">{{ room.remaining }} · 入住 {{ room.checkin_label }} · 清洁人 {{ room.assignee }}</p>
+      <div class="hero-facts">
+        <span class="status-badge {{ room.status_tone }}">{{ room.status_label }}</span>
+        <span>退房 {{ room.checkout_label }}</span>
+        <span>清洁 {{ room.passed }}/{{ room.required_count }}</span>
+        <span>验收 {{ room.inspection_count }} 次</span>
+      </div>
+    </div>
+    <div class="session-actions">
+      {% if room.status != 'handed' %}
+      <form method="post" action="/app/sessions/{{ rec.id }}/rooms/{{ room.id }}/start">
+        <input type="hidden" name="base_revision" value="{{ revision }}">
+        <input type="hidden" name="actor" value="{{ room.assignee if room.assignee != '未分配' else '本机清洁员' }}">
+        <button class="btn ghost" type="submit" {% if room.status == 'ready' %}disabled{% endif %}>开始清洁</button>
+      </form>
+      {% endif %}
+      <a class="btn ghost" href="/app/sessions/{{ rec.id }}/handover">交房单</a>
+    </div>
+  </section>
+
+  <div class="room-facts">
+    <div><span>入住</span><b>{{ room.checkin_label }}</b></div>
+    <div><span>退房</span><b>{{ room.checkout_label }}</b></div>
+    <div><span>清洁人</span><b>{{ room.assignee }}</b></div>
+    <div><span>返工次数</span><b>{{ room.rework_count }}</b></div>
+  </div>
+
+  {% if room.duplicate_checkin %}
+  <div class="alert {{ 'ok' if room.duplicate_resolved_at else '' }}">
+    <b>{{ '重复签到已核对' if room.duplicate_resolved_at else '重复签到待核对' }}</b>
+    <span>{{ room.duplicate_note }}</span>
+    {% if room.duplicate_resolved_at %}<span class="fine">核对人 {{ room.duplicate_resolved_by }} · {{ room.duplicate_resolved_at|localdt }}</span>{% endif %}
+    {% if not room.duplicate_resolved_at and room.status != 'handed' %}
+    <form class="inline-form" method="post" action="/app/sessions/{{ rec.id }}/rooms/{{ room.id }}/duplicate">
+      <input type="hidden" name="base_revision" value="{{ revision }}">
+      <input type="hidden" name="actor" value="本机前台">
+      <button class="btn ghost" type="submit">标记已核对</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="workspace detail-workspace">
+    <section class="pad">
+      <div class="section-head"><div><span class="eyebrow">分区清单</span><h2>清洁项</h2></div><span class="revision">必要项全部通过才能验收</span></div>
+      {% for group, items in room['items']|groupby('group') %}
+      <div class="check-group"><h3>{{ group }}</h3>
+        {% for item in items %}
+        <div class="check-row {{ item.result }}">
+          <div class="check-main">
+            <span class="check-name">{{ item.label }}</span>
+            {% if item.required %}<span class="pill">必要</span>{% endif %}
+            <span class="check-state">{{ {'pending':'待检查','pass':'通过','fail':'未通过'}.get(item.result, item.result) }}</span>
+            {% if item.note %}<small>{{ item.note }}</small>{% endif %}
+          </div>
+          {% if room.status != 'handed' %}
+          <form class="check-form" method="post" action="/app/sessions/{{ rec.id }}/rooms/{{ room.id }}/check">
+            <input type="hidden" name="base_revision" value="{{ revision }}">
+            <input type="hidden" name="item_id" value="{{ item.id }}">
+            <input type="hidden" name="actor" value="{{ room.assignee if room.assignee != '未分配' else '本机清洁员' }}">
+            <input name="note" placeholder="备注（可空）" value="{{ item.note }}">
+            <button class="btn small" name="result" value="pass" type="submit">通过</button>
+            <button class="btn small danger" name="result" value="fail" type="submit">未通过</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+
+      {% if room.status != 'handed' %}
+      <section class="inspect-panel">
+        <div class="section-head"><div><span class="eyebrow">主管动作</span><h2>验收这间房</h2></div><span class="revision">通过会生成一条验收记录</span></div>
+        <div class="two-col-action">
+          <form method="post" action="/app/sessions/{{ rec.id }}/rooms/{{ room.id }}/inspect" enctype="multipart/form-data">
+            <input type="hidden" name="base_revision" value="{{ revision }}">
+            <label>验收人<input name="actor" value="本机主管" required></label>
+            <label>结果<select name="result"><option value="pass">通过，转待交房</option><option value="fail">不通过，转返工</option></select></label>
+            <label>异常/备注<textarea name="note" rows="2" placeholder="例如：镜面有水渍"></textarea></label>
+            <label>异常照片（可空）<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
+            <button class="btn" type="submit">提交验收</button>
+          </form>
+          <div class="side-note">
+            <span class="eyebrow">状态提示</span>
+            {% if room.can_handover %}<p>必要项已通过、验收已通过；可以交房。</p>
+            {% elif room.blockers %}<p>{% for b in room.blockers %}<span class="status-line bad">{{ b }}</span>{% endfor %}</p>
+            {% else %}<p>先完成清单，再提交验收。</p>{% endif %}
+            {% if room.status == 'ready' %}
+            <form method="post" action="/app/sessions/{{ rec.id }}/rooms/{{ room.id }}/handover">
+              <input type="hidden" name="base_revision" value="{{ revision }}">
+              <input type="hidden" name="actor" value="本机前台">
+              <button class="btn" type="submit" {% if not room.can_handover %}disabled{% endif %}>确认交房</button>
+            </form>
+            <p class="fine">交房后本日清单一经锁定，不能再改。</p>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+      {% if room.status == 'ready' %}
+      <details class="entry-card">
+        <summary>主管退回返工 <span>记录原因</span></summary>
+        <form class="entry-form" method="post" action="/app/sessions/{{ rec.id }}/rooms/{{ room.id }}/reopen">
+          <input type="hidden" name="base_revision" value="{{ revision }}">
+          <input type="hidden" name="actor" value="本机主管">
+          <label>退回原因<textarea name="note" rows="2" required></textarea></label>
+          <button class="btn ghost" type="submit">退回返工</button>
+        </form>
+      </details>
+      {% endif %}
+      {% else %}
+      <div class="empty-banner"><b>已交房</b><span>这间房的清单和验收记录已锁定；要返工请新建一张日单。</span></div>
+      {% endif %}
+    </section>
+
+    <aside class="side">
+      <span class="eyebrow">验收记录</span>
+      {% if room.inspections %}
+        {% for inspection in room.inspections %}
+        <div class="inspection-row {{ inspection.result }}">
+          <b>{{ '通过' if inspection.result == 'pass' else '未通过' }}</b>
+          <span>{{ inspection.at|localdt }} · {{ inspection.by }}</span>
+          {% if inspection.note %}<small>{{ inspection.note }}</small>{% endif %}
+          {% if inspection.photo %}<a class="photo-link" href="/photos/{{ inspection.photo }}">查看异常照片</a>{% endif %}
+        </div>
+        {% endfor %}
+      {% else %}<p class="empty">还没有验收记录。</p>{% endif %}
+      <div class="side-block">
+        <span class="eyebrow">这间房的阻塞</span>
+        {% if room.blockers %}{% for b in room.blockers %}<span class="status-line bad">{{ b }}</span>{% endfor %}{% else %}<p class="fine">没有阻塞。</p>{% endif %}
+      </div>
+    </aside>
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} · 今日客房{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="hero small">
+    <span class="rule">{{ p.kicker }}</span>
+    <h1>先把今天会到店的房间排出来。</h1>
+    <p class="deck">默认看临近入住的房间：谁在清洁、谁待验收、谁必须返工。点进单房就是可单手操作的分区清单。</p>
+  </section>
+
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  {% if draft %}<div class="draftbar">已带入 AI 助手草稿；核对原文后再导入。<a href="/app">清掉</a></div>{% endif %}
+
+  <div class="workspace home-workspace">
+    <section class="pad">
+      <div class="section-head">
+        <div><span class="eyebrow">今天从哪开始</span><h2>建一张日单</h2></div>
+        <span class="revision">样例日期 {{ sample.turn_date }}</span>
+      </div>
+      <div class="start-grid">
+        <div class="start-card">
+          <span class="eyebrow">推荐</span>
+          <h3>打开样例日</h3>
+          <p>5 间房：一间早到、一间验收失败、一间重复签到；看完整流程。</p>
+          <form method="post" action="/app/sessions/sample">
+            <label for="sample-date">交房日期</label>
+            <input id="sample-date" type="date" name="turn_date" value="{{ values.get('turn_date', sample.turn_date) }}">
+            <button class="btn" type="submit">打开样例日</button>
+          </form>
+        </div>
+        <div class="start-card">
+          <span class="eyebrow">从零开始</span>
+          <h3>建空白日</h3>
+          <p>先建日期，再逐间补录；适合当天临时加房。</p>
+          <form method="post" action="/app/sessions/blank">
+            <label for="blank-date">交房日期</label>
+            <input id="blank-date" type="date" name="turn_date" value="{{ values.get('turn_date', today) }}">
+            <button class="btn ghost" type="submit">建空白日</button>
+          </form>
+        </div>
+      </div>
+
+      <details class="import-box" {% if draft %}open{% endif %}>
+        <summary>从 CSV 导入退房与入住时间 <span>粘贴或由 AI 助手带入</span></summary>
+        <form method="post" action="/app/sessions/import">
+          <div class="two-col">
+            <label>交房日期<input type="date" name="turn_date" value="{{ values.get('turn_date', '') }}"></label>
+            <label>当前时间<input type="text" name="now" value="{{ values.get('now', '') }}" placeholder="2026-11-30 13:50"></label>
+          </div>
+          <label>房间 CSV<textarea name="rooms" rows="6" placeholder="room,checkout,checkin,items,name,assignee,duplicate,early">{{ values.get('rooms', '') }}</textarea></label>
+          <label>已有检查 CSV（可空）<textarea name="checks" rows="4" placeholder="room,item,result">{{ values.get('checks', '') }}</textarea></label>
+          <div class="actionline"><button class="btn" type="submit">导入并生成日单</button><button class="btn ghost" type="button" id="fill-sample">填入样例</button><a class="btn ghost" href="/app/assistant">让 AI 帮我填</a></div>
+        </form>
+      </details>
+
+      <div class="sample-preview">
+        <div class="section-head spaced"><div><span class="eyebrow">样例日的真实输出</span><h2>{{ sample.title }}</h2></div><span class="status-badge {{ 'bad' if sample.status == 'partial' else 'good' }}">{{ sample.status_label }}</span></div>
+        <p class="muted">{{ sample.summary }}</p>
+        <div class="room-strip compact-strip">
+          {% for room in sample.rooms %}
+          <div class="strip-row">
+            <span class="strip-no">{{ room.room }}</span>
+            <div><b>{{ room.name }}</b><small>{{ room.checkin_label }} 入住 · {{ room.assignee }}</small></div>
+            <span class="status-badge {{ room.status_tone }}">{{ room.status_label }}</span>
+            <em>{{ room.remaining }}</em>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <span class="eyebrow">最近日单</span>
+      {% if records %}
+        {% for r in records %}<a class="recent" href="/app/sessions/{{ r.id }}"><b>{{ r.summary[:46] }}</b><span>{{ r.turn_date }} · {{ r.created_at|localdt }}</span><em>{{ r.status_label }}</em></a>{% endfor %}
+      {% else %}<p class="empty">还没有日单。先用样例日跑一遍。</p>{% endif %}
+      <a class="side-link" href="/app/records">全部交房记录 →</a>
+      <div class="side-block">
+        <span class="eyebrow">这一版的口径</span>
+        <p class="fine">必要项未通过不能交房；返工后保留全部检查记录；已交房房间锁定，不能再改清洁项。</p>
+      </div>
+    </aside>
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+const sample = {{ sample_fields|tojson }};
+document.getElementById('fill-sample')?.addEventListener('click', () => {
+  for (const [k, v] of Object.entries(sample)) {
+    const el = document.querySelector(`[name="${k}"]`);
+    if (el) { el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); }
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}交房记录 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell narrow">
+  <section class="hero small"><span class="rule">{{ p.kicker }}</span><h1>交房记录</h1><p class="deck">每个日单保留客房状态、验收历史和交房人；点开可继续处理或导出。</p></section>
+  <section class="pad">
+    <div class="section-head"><div><span class="eyebrow">日单</span><h2>今日与历史</h2></div><span class="revision">{{ sessions|length }} 张</span></div>
+    {% if sessions %}
+    <div class="record-list">{% for r in sessions %}<a class="record-row" href="/app/sessions/{{ r.id }}"><b>{{ r.summary }}</b><span>{{ r.turn_date }} · {{ r.created_at|localdt }}</span><em>{{ r.status_label }}</em></a>{% endfor %}</div>
+    {% else %}<p class="empty">还没有日单。</p>{% endif %}
+  </section>
+  {% if legacy %}
+  <section class="pad">
+    <div class="section-head"><div><span class="eyebrow">旧版 CSV</span><h2>兼容记录</h2></div></div>
+    <div class="record-list">{% for r in legacy %}<a class="record-row" href="/app/records/{{ r.id }}"><b>{{ r.summary[:52] }}</b><span>{{ r.created_at|localdt }}</span><em>{{ r.status_label }}</em></a>{% endfor %}</div>
+  </section>
+  {% endif %}
+  <p class="fine">旧版记录不迁移，只保留读取和导出；新日单从「今日客房」进入。数据都在本机 SQLite。</p>
+</main>
+{% endblock %}

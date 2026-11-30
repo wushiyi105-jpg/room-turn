@@ -1,13 +1,33 @@
 {% extends "base.html" %}
 {% block title %}帮助 · {{ p.name }}{% endblock %}
 {% block body %}
-<main class="shell narrow">
-  <section class="hero small"><span class="rule">帮助</span><h1>怎么开始，失败了怎么找回</h1></section>
-  <section class="pad prose">
-    <h3>三步</h3><ol><li>在工作台点「填入样例」，先看一遍结果。</li><li>换成自己的真实单据；错误会指出哪一列、哪一行。</li><li>打开记录页导出 CSV 或 Markdown，带走差异单。</li></ol>
-    <h3>数据在哪</h3><p>默认在 <code>data/{{ p.repo }}.db</code>；可用环境变量改路径。导出的文件由记录页生成，不额外复制隐私字段。</p>
-    <h3>模型没接入</h3><p>AI 助手会退回本地规则建议；所有结果都能在手工表单里改完再保存。模型 Key 由使用者自己配置。</p>
-    <h3>支持</h3><p>在 GitHub 仓开 Issue，附上记录 ID 和复现输入；不要贴 Key 或隐私原文。</p>
+<main class="shell narrow prose">
+  <section class="hero small"><span class="rule">帮助</span><h1>退房到入住，怎么走完一张单</h1></section>
+  <section class="pad">
+    <h3>五步</h3>
+    <ol class="bullet">
+      <li>打开「样例日」，或建空白日、导入房间 CSV。</li>
+      <li>在「今日客房」按入住时间看房间；点单房进入分区清单。</li>
+      <li>逐项点「通过 / 未通过」，必要项未过会阻塞交房。</li>
+      <li>主管提交验收：通过转待交房，不通过转返工；可上传异常照片。</li>
+      <li>前台确认交房；交房后清单锁定，导出 CSV / Markdown 或打印。</li>
+    </ol>
+    <h3>样例口径</h3>
+    <p>5 间房：103 早到、102 上次验收失败、105 重复签到。样例结果是本地种子计算，不是真实住客或门店数据。</p>
+    <h3>边界与错误</h3>
+    <ul class="bullet">
+      <li>旧页面提交会校验 revision；过期提交返回 409「页面已更新」，不静默覆盖。</li>
+      <li>必要项未完成时提交「通过」验收返回 400；重复签到未核对时交房返回 400。</li>
+      <li>已交房房间不能再改；需要返工请新建一张日单。</li>
+      <li>本版是本地单机工具，不含多门店账号、支付、门锁或 OTA 对接；真实弱网和实体打印机未实测。</li>
+    </ul>
+    <h3>数据与照片</h3>
+    <p>日单保存在本机 SQLite；验收照片存本机 <code>data/photos</code>，只接受 PNG/JPG/WebP，单张不超过 5 MB。</p>
+  </section>
+  <section id="project-author" class="pad">
+    <span class="eyebrow">项目</span>
+    <h3>{{ p.name }} v{{ p.version }}</h3>
+    <p>作者：{{ p.author }} · MIT License。问题与源码：<a href="https://github.com/wushiyi105-jpg/room-turn">github.com/wushiyi105-jpg/room-turn</a>。</p>
   </section>
 </main>
 {% endblock %}

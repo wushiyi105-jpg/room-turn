@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}交房单 · {{ report.turn_date }}{% endblock %}
+{% block body %}
+<main class="shell picking-shell">
+  <div class="noprint"><a class="backlink" href="/app/sessions/{{ rec.id }}">← 今日客房</a><div class="session-actions"><a class="btn" href="/app/sessions/{{ rec.id }}/handover.csv">导出 CSV</a><a class="btn ghost" href="/app/sessions/{{ rec.id }}/handover.md">导出 Markdown</a><button class="btn ghost" onclick="window.print()">打印</button></div></div>
+  <section class="pad print-pad">
+    <header class="print-head">
+      <div><span class="rule">{{ report.property }}</span><h1>今日交房单</h1><p class="deck">{{ report.turn_date }} · 计算时间 {{ report.as_of_label }}</p></div>
+      <div class="print-summary"><b>{{ report.ready }} 间可交房</b><span>{{ report.handed }} 间已交房 · {{ report.rework }} 间返工</span></div>
+    </header>
+    <div class="print-metrics">{% for m in report.metrics %}<span><b>{{ m.value }}</b>{{ m.label }}</span>{% endfor %}</div>
+    <div class="mini-table print-table">
+      <table>
+        <thead><tr><th>房号</th><th>房名</th><th>入住</th><th>状态</th><th>清洁</th><th>验收</th><th>交房人</th><th>交房时间</th></tr></thead>
+        <tbody>
+          {% for room in report.rooms %}
+          <tr><td><b>{{ room.room }}</b></td><td>{{ room.name }}</td><td>{{ room.checkin_label }}</td><td>{{ room.status_label }}</td><td>{{ room.passed }}/{{ room.required_count }}</td><td>{{ room.inspection_count }} 次</td><td>{{ room.handed_by or '—' }}</td><td>{% if room.handed_at %}{{ room.handed_at|localdt }}{% else %}—{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if report.blockers %}
+    <div class="print-notes"><div><b>未交房房间</b>{% for room in report.rooms if room.blockers %}<p>{{ room.room }} {{ room.name }}：{{ room.blockers|join('；') }}</p>{% endfor %}</div></div>
+    {% endif %}
+    <div class="handover-cards">
+      {% for room in report.rooms %}
+      <article class="handover-card">
+        <header><span class="room-no">{{ room.room }}</span><b>{{ room.name }}</b><span class="status-badge {{ room.status_tone }}">{{ room.status_label }}</span></header>
+        <div class="handover-facts"><span>入住<b>{{ room.checkin_label }}</b></span><span>清洁<b>{{ room.passed }}/{{ room.required_count }}</b></span><span>验收<b>{{ room.inspection_count }} 次</b></span></div>
+        <div class="handover-hand"><span>交房人<b>{{ room.handed_by or '—' }}</b></span><span>交房时间<b>{% if room.handed_at %}{{ room.handed_at|localdt }}{% else %}—{% endif %}</b></span></div>
+        {% if room.blockers %}<p class="handover-blocker">{{ room.blockers|join('；') }}</p>{% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    <div class="print-notes">
+      <div><b>值班主管</b><p>签字：________________</p><p>日期：____ / ____</p></div>
+      <div><b>前台</b><p>签字：________________</p><p>日期：____ / ____</p></div>
+      <div><b>交接备注</b><p>________________________________</p></div>
+    </div>
+  </section>
+</main>
+{% endblock %}

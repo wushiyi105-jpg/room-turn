@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ report.title }} · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <a class="backlink" href="/app">← 今日客房</a>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  {% if notice %}<div class="alert ok">{{ notice }}</div>{% endif %}
+  <section class="session-hero">
+    <div>
+      <span class="rule">{{ report.property }} · {{ report.turn_date }}</span>
+      <h1>今天哪间房还不能交？</h1>
+      <p class="deck">{{ report.summary }}</p>
+      <div class="hero-facts"><span>计算时间 {{ report.as_of_label }}</span><span>revision {{ revision }}</span><span>{{ report.room_count }} 间客房</span></div>
+    </div>
+    <div class="session-actions">
+      <a class="btn" href="/app/sessions/{{ rec.id }}/handover">打印交房单</a>
+      <a class="btn ghost" href="/app/sessions/{{ rec.id }}/handover.csv">导出 CSV</a>
+      <a class="btn ghost" href="/app/sessions/{{ rec.id }}/handover.md">导出 Markdown</a>
+    </div>
+  </section>
+  <div class="metrics">{% for m in report.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
+
+  <div class="workspace board-workspace">
+    <section>
+      <div class="section-head"><div><span class="eyebrow">按入住时间排</span><h2>客房清单</h2></div><span class="status-badge {{ 'bad' if report.status == 'partial' else 'good' }}">{{ report.status_label }}</span></div>
+      {% if report.rooms %}
+      <div class="room-grid">
+        {% for room in report.rooms %}
+        <a class="room-card {{ room.status_tone }} {{ room.urgency }} {% if room.status == 'handed' %}handed{% endif %}" href="/app/sessions/{{ rec.id }}/rooms/{{ room.id }}">
+          <header>
+            <div class="room-title"><span class="room-no">{{ room.room }}</span><h3>{{ room.name }}</h3></div>
+            <span class="status-badge {{ room.status_tone }}">{{ room.status_label }}</span>
+          </header>
+          <div class="room-meta"><span>{{ room.floor }}</span><span>退房 {{ room.checkout_label }}</span><span>入住 {{ room.checkin_label }}</span></div>
+          <div class="room-time">{{ room.remaining }} <small>距入住</small></div>
+          <div class="progress-track"><span style="width:{{ room.progress }}%"></span></div>
+          <div class="room-meta"><span>清洁 {{ room.passed }}/{{ room.required_count }}</span><span>验收 {{ room.inspection_count }} 次</span><span>清洁人 {{ room.assignee }}</span></div>
+          {% if room.early_checkin or room.duplicate_checkin or room.status == 'handed' %}
+          <div class="badge-row">
+            {% if room.early_checkin %}<span class="pill warn">早到</span>{% endif %}
+            {% if room.duplicate_checkin %}<span class="pill {{ 'bad' if room.duplicate_open else 'ok' }}">{{ '重复签到待核对' if room.duplicate_open else '重复签到已核对' }}</span>{% endif %}
+            {% if room.status == 'handed' %}<span class="pill ok">{{ room.handed_by }} · {{ room.handed_at|localdt }}</span>{% endif %}
+          </div>
+          {% endif %}
+          {% if room.blockers %}<div class="room-blockers">{% for b in room.blockers if not (room.duplicate_open and b == '重复签到待核对') %}<span>{{ b }}</span>{% endfor %}</div>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-banner"><b>空白日</b><span>还没有房间。回工作台导入退房与入住时间，或补一间房。</span></div>
+      {% endif %}
+    </section>
+
+    <aside class="side console-side">
+      <span class="eyebrow">今天的异常</span>
+      {% if report.rework or report.duplicate_open or report.blockers %}
+      <div class="console-list">
+        {% for room in report.rooms if room.blockers %}
+        <div class="console-row"><b>{{ room.room }} · {{ room.name }}</b><span>{{ room.blockers|join('；') }}</span></div>
+        {% endfor %}
+      </div>
+      {% else %}<p class="empty">没有阻塞房间。</p>{% endif %}
+      <div class="side-block">
+        <span class="eyebrow">交房口径</span>
+        <p class="fine">必要项全部通过、验收通过、重复签到已核对，才能交房。已交房后清扫项锁定。</p>
+      </div>
+      <div class="side-block">
+        <span class="eyebrow">补一间房</span>
+        <details class="entry-card">
+          <summary>当天加房 <span>补录</span></summary>
+          <form class="entry-form" method="post" action="/app/sessions/{{ rec.id }}/rooms">
+            <input type="hidden" name="base_revision" value="{{ revision }}">
+            <label>房号<input name="room" required placeholder="106"></label>
+            <label>房名<input name="name" placeholder="露台大床"></label>
+            <label>退房<input type="datetime-local" name="checkout_at" required></label>
+            <label>入住<input type="datetime-local" name="checkin_at" required></label>
+            <label>清洁项<input name="items" value="床品;台面;垃圾"></label>
+            <label>清洁人<input name="assignee" placeholder="阿青"></label>
+            <label class="checkline"><input type="checkbox" name="duplicate_checkin" value="yes"> 重复签到待核对</label>
+            <button class="btn" type="submit">加入今天</button>
+          </form>
+        </details>
+      </div>
+      <a class="side-link" href="/app/records">全部交房记录 →</a>
+    </aside>
+  </div>
+</main>
+{% endblock %}

@@ -7,17 +7,25 @@
     <h1>{{ p.headline }}</h1>
     <p class="deck">{{ p.deck }}</p>
     <div class="steps">{% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}</div>
-    <div class="cta-row"><a class="btn" href="/app">{{ p.action }}</a><a class="btn ghost" href="/app">打开工作台</a></div>
+    <div class="cta-row"><a class="btn" href="/app">{{ p.action }}</a><a class="btn ghost" href="/app/records">看交房记录</a></div>
+    <p class="fine">样例是合成种子，不是真实住客或门店数据；所有结论由本地规则计算。</p>
   </section>
   <section class="proof">
     <span class="eyebrow">真实样例的结果</span>
     <h2>{{ sample.title }}</h2>
     <p>{{ sample.summary }}</p>
     <div class="metrics">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
-    {% for section in sample.sections[:1] %}
-      <div class="mini-table"><table><thead><tr>{% for c in section.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in section.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-    {% endfor %}
-    <p class="fine">这是本地种子数据的实际输出，不是效果图。</p>
+    <div class="room-strip">
+      {% for room in sample.rooms %}
+      <div class="strip-row">
+        <span class="strip-no">{{ room.room }}</span>
+        <div><b>{{ room.name }}</b><small>{{ room.checkin_label }} 入住 · {{ room.assignee }}</small></div>
+        <span class="status-badge {{ room.status_tone }}">{{ room.status_label }}</span>
+        <em>{{ room.remaining }}</em>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="fine">计算时间 {{ sample.as_of_label }}；这是本地种子的实际输出，不是效果图。</p>
   </section>
 </main>
 {% endblock %}

@@ -1,10 +1,14 @@
 __pycache__/
 *.py[cod]
+.coverage
 .venv/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
 data/*.db
+data/*.db.*
+data/photos/
+data/*.log
 data/settings.json
 *.egg-info/
 dist/

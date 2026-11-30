@@ -1,0 +1,36 @@
+...............................                                          [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\agent-portfolio\_new24\room-turn\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: D:\agent-portfolio\_new24\room-turn\assets\evidence\room-turn-v0.1.3-pytest.xml -
+=============================== tests coverage ================================
+______________ coverage: platform win32, python 3.12.13-final-0 _______________
+
+Name                                Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------
+room_turn\__init__.py                   0      0   100%
+room_turn\__main__.py                  19      3    84%   16-17, 31
+room_turn\adapters\__init__.py          0      0   100%
+room_turn\adapters\db.py               72      6    92%   37-38, 81-82, 86-87
+room_turn\adapters\model_api.py        58     42    28%   19-22, 25-28, 31-52, 55-73, 76
+room_turn\app\__init__.py               0      0   100%
+room_turn\app\assistant.py             42     14    67%   18-22, 27, 37-38, 49-51, 53-55
+room_turn\app\service.py               49      4    92%   54, 85, 89, 92
+room_turn\domain\__init__.py            0      0   100%
+room_turn\domain\_base.py              26      1    96%   19
+room_turn\domain\engine.py             32      4    88%   17-18, 26-27
+room_turn\domain\handover.py          388     45    88%   31, 48, 51-52, 59, 63-64, 77-78, 80, 89, 275, 278, 291, 295, 312, 318, 322, 330, 337, 344, 346, 348, 353, 449-450, 481, 495, 508, 510, 517-518, 529, 552, 565, 567, 571, 583, 600, 635, 648-649, 735-737
+room_turn\domain\reconcile.py          10      4    60%   11-14
+room_turn\iface\__init__.py             0      0   100%
+room_turn\iface\config.py               2      0   100%
+room_turn\iface\settings_store.py     133     39    71%   18, 36, 38, 45-46, 49-50, 59-60, 67-68, 70, 80-81, 88-94, 105-108, 126-133, 161-166
+room_turn\iface\web.py                365     66    82%   54-55, 70, 74, 115, 142, 145, 148, 151, 161, 180-186, 190, 235-236, 246-247, 275, 288-289, 312, 319-320, 327, 337, 344, 352, 362, 371, 374, 393-394, 411, 413, 422, 424, 427-432, 441, 443, 466, 500-501, 519-533, 538-539, 544
+room_turn\ports\__init__.py             0      0   100%
+room_turn\ports\model_client.py        11      0   100%
+room_turn\ports\store.py                3      3     0%   2-7
+-----------------------------------------------------------------
+TOTAL                                1210    231    81%
+Coverage XML written to file assets\evidence\room-turn-v0.1.3-coverage.xml

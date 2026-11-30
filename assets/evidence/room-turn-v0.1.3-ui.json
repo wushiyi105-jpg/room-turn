@@ -1,0 +1,607 @@
+{
+  "app": "room-turn",
+  "version": "0.1.3",
+  "generated_at": "2026-11-30T16:51:28+08:00",
+  "base_url": "http://127.0.0.1:8791",
+  "browser": "Microsoft Edge headless via Playwright",
+  "sample": {
+    "session_id": "7c114cfa1997",
+    "blank_session_id": "e92a58267032",
+    "date": "2026-11-30"
+  },
+  "initial_report": {
+    "id": "7c114cfa1997",
+    "status": "partial",
+    "summary": "5 间客房：2 间临近入住，1 间返工，1 间可交房，1 间重复签到待核对。",
+    "counts": {
+      "due_soon": 2,
+      "rework": 1,
+      "ready": 1,
+      "handed": 0,
+      "duplicate_open": 1
+    },
+    "rooms": [
+      {
+        "room": "103",
+        "status": "cleaning",
+        "passed": 1,
+        "required": 3,
+        "inspections": 0,
+        "blockers": [
+          "还有 2 项未检查"
+        ]
+      },
+      {
+        "room": "101",
+        "status": "ready",
+        "passed": 3,
+        "required": 3,
+        "inspections": 1,
+        "blockers": []
+      },
+      {
+        "room": "102",
+        "status": "rework",
+        "passed": 3,
+        "required": 3,
+        "inspections": 1,
+        "blockers": [
+          "上次验收未通过，需重新验收"
+        ]
+      },
+      {
+        "room": "105",
+        "status": "pending",
+        "passed": 0,
+        "required": 3,
+        "inspections": 0,
+        "blockers": [
+          "还有 3 项未检查",
+          "重复签到待核对"
+        ]
+      },
+      {
+        "room": "104",
+        "status": "pending",
+        "passed": 0,
+        "required": 3,
+        "inspections": 0,
+        "blockers": [
+          "还有 3 项未检查"
+        ]
+      }
+    ]
+  },
+  "final_report": {
+    "id": "7c114cfa1997",
+    "status": "partial",
+    "summary": "5 间客房：1 间临近入住，1 间可交房，1 间已交房，1 间重复签到待核对。",
+    "counts": {
+      "due_soon": 1,
+      "rework": 0,
+      "ready": 1,
+      "handed": 1,
+      "duplicate_open": 1
+    },
+    "rooms": [
+      {
+        "room": "103",
+        "status": "cleaning",
+        "passed": 1,
+        "required": 3,
+        "inspections": 0,
+        "blockers": [
+          "还有 2 项未检查"
+        ]
+      },
+      {
+        "room": "101",
+        "status": "handed",
+        "passed": 3,
+        "required": 3,
+        "inspections": 1,
+        "blockers": []
+      },
+      {
+        "room": "102",
+        "status": "ready",
+        "passed": 3,
+        "required": 3,
+        "inspections": 2,
+        "blockers": []
+      },
+      {
+        "room": "105",
+        "status": "pending",
+        "passed": 0,
+        "required": 3,
+        "inspections": 0,
+        "blockers": [
+          "还有 3 项未检查",
+          "重复签到待核对"
+        ]
+      },
+      {
+        "room": "104",
+        "status": "pending",
+        "passed": 0,
+        "required": 3,
+        "inspections": 0,
+        "blockers": [
+          "还有 3 项未检查"
+        ]
+      }
+    ]
+  },
+  "screenshots": [
+    {
+      "name": "landing-1280",
+      "title": "Room Turn · 退房到入住的清洁验收",
+      "url": "http://127.0.0.1:8791/",
+      "note": "落地页；样例 5 间房，2 临近入住 / 1 返工 / 1 可交 / 1 重复签到。",
+      "viewport": "1280x900",
+      "full_page": true,
+      "image_width": 1280,
+      "image_height": 900,
+      "bytes": 95638,
+      "sha256": "8d5fc556651aa475c3fd9a1659cae264a77c77cd1a60b823471bbcd14337013b",
+      "horizontal_overflow": false,
+      "scroll_width": 1280,
+      "inner_width": 1280
+    },
+    {
+      "name": "workbench-1280",
+      "title": "Room Turn · 今日客房",
+      "url": "http://127.0.0.1:8791/app",
+      "note": "建单工作台；最近日单已出现，样例日可从按钮打开。",
+      "viewport": "1280x900",
+      "full_page": true,
+      "image_width": 1280,
+      "image_height": 1260,
+      "bytes": 107160,
+      "sha256": "0cb65ff6d14f029fab110a9d2af0b85f54f3b8bcd306c45f6f8b196c2b5bf3ba",
+      "horizontal_overflow": false,
+      "scroll_width": 1280,
+      "inner_width": 1280
+    },
+    {
+      "name": "session-1280",
+      "title": "今日客房 · 2026-11-30 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997",
+      "note": "今日客房；按入住时间排房，显示剩余时间、进度、验收次数与阻塞。",
+      "viewport": "1280x900",
+      "full_page": true,
+      "image_width": 1280,
+      "image_height": 1233,
+      "bytes": 107956,
+      "sha256": "1621254017b71351dcadcb25209874558143d1b27c02a75bad88dc772503d02a",
+      "horizontal_overflow": false,
+      "scroll_width": 1280,
+      "inner_width": 1280
+    },
+    {
+      "name": "room-103-1280",
+      "title": "103 临溪套房 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997/rooms/R-103",
+      "note": "103 早到：14:40 入住，仅剩 50 分钟，2 项待检查。",
+      "viewport": "1280x900",
+      "full_page": true,
+      "image_width": 1280,
+      "image_height": 1420,
+      "bytes": 80675,
+      "sha256": "9157e48a9575bb35f9f7628c45196ef7eea1d56e80eb0b156a65dd6269835933",
+      "horizontal_overflow": false,
+      "scroll_width": 1280,
+      "inner_width": 1280
+    },
+    {
+      "name": "room-102-rework-1280",
+      "title": "102 庭院双床 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997/rooms/R-102",
+      "note": "102 上次验收失败：返工次数 1，保留 fail 检查。",
+      "viewport": "1280x900",
+      "full_page": true,
+      "image_width": 1280,
+      "image_height": 1475,
+      "bytes": 85162,
+      "sha256": "39f91b947850e75b6c7df36e2d5375a184deb74f4c441db1aefe2385ee45a51b",
+      "horizontal_overflow": false,
+      "scroll_width": 1280,
+      "inner_width": 1280
+    },
+    {
+      "name": "room-105-duplicate-1280",
+      "title": "105 露台景观房 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997/rooms/R-105",
+      "note": "105 重复签到：未核对前交房阻塞。",
+      "viewport": "1280x900",
+      "full_page": true,
+      "image_width": 1280,
+      "image_height": 1502,
+      "bytes": 89959,
+      "sha256": "7276276099793e6813f6e27708f0aa4991e603adea1c206b5f2d6d9797458224",
+      "horizontal_overflow": false,
+      "scroll_width": 1280,
+      "inner_width": 1280
+    },
+    {
+      "name": "session-confirmed-1280",
+      "title": "101 山景大床 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997/rooms/R-101?notice=%E5%AE%A2%E6%88%BF%E5%B7%B2%E4%BA%A4%E6%88%BF",
+      "note": "101 已交房；房间卡出现交房人/时间并锁定。",
+      "viewport": "1280x900",
+      "full_page": true,
+      "image_width": 1280,
+      "image_height": 1024,
+      "bytes": 54681,
+      "sha256": "07d4546e77c502d68ef9aa4a024a0385b1ddd67572cc3915d1b4ac2b58060da2",
+      "horizontal_overflow": false,
+      "scroll_width": 1280,
+      "inner_width": 1280
+    },
+    {
+      "name": "blocked-400-1280",
+      "title": "103 临溪套房 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997/rooms/R-103/inspect",
+      "note": "103 必要项未完成时提交通过验收：400 保留页并提示具体未通过项。",
+      "viewport": "1280x900",
+      "full_page": true,
+      "image_width": 1280,
+      "image_height": 1479,
+      "bytes": 85082,
+      "sha256": "58337c4774ff7a4015a164fe884b6e3ec5409d2039d09531b9b32f4ca128d757",
+      "horizontal_overflow": false,
+      "scroll_width": 1280,
+      "inner_width": 1280
+    },
+    {
+      "name": "room-102-photo-1280",
+      "title": "102 庭院双床 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997/rooms/R-102?notice=%E9%AA%8C%E6%94%B6%E7%BB%93%E6%9E%9C%E5%B7%B2%E8%AE%B0%E5%BD%95",
+      "note": "102 上传验收照片后通过复验：fail+pass 两条记录，照片可回看。",
+      "viewport": "1280x900",
+      "full_page": true,
+      "image_width": 1280,
+      "image_height": 1585,
+      "bytes": 97205,
+      "sha256": "e03c1bb077d20f08f6b1fe4130b648834e11304d5ee9df2616b33b895d01d536",
+      "horizontal_overflow": false,
+      "scroll_width": 1280,
+      "inner_width": 1280
+    },
+    {
+      "name": "stale-409-1280",
+      "title": "103 临溪套房 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997/rooms/R-103/start",
+      "note": "旧 revision=1 提交：409 页面已更新，不静默覆盖。",
+      "viewport": "1280x900",
+      "full_page": true,
+      "image_width": 1280,
+      "image_height": 1479,
+      "bytes": 83686,
+      "sha256": "0c53319d04c32beabe19071ff7956e94f91fac934a7509f22ba24db92a9916b4",
+      "horizontal_overflow": false,
+      "scroll_width": 1280,
+      "inner_width": 1280
+    },
+    {
+      "name": "handover-1280",
+      "title": "交房单 · 2026-11-30",
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997/handover",
+      "note": "可打印交房单；101 已交房、102 待交房，未交房原因与签字位齐全。",
+      "viewport": "1280x900",
+      "full_page": true,
+      "image_width": 1280,
+      "image_height": 1124,
+      "bytes": 57033,
+      "sha256": "068bd28d9b5757608b22d22b73a5657503ddb4328731cf105f53860f5e1f52c0",
+      "horizontal_overflow": false,
+      "scroll_width": 1280,
+      "inner_width": 1280
+    },
+    {
+      "name": "records-1280",
+      "title": "交房记录 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/records",
+      "note": "交房记录：新日单列表；旧 CSV 记录入口保留（临时证据库无旧记录）。",
+      "viewport": "1280x900",
+      "full_page": true,
+      "image_width": 1280,
+      "image_height": 900,
+      "bytes": 37532,
+      "sha256": "6fa49ccb6d7abf9c131443926c1c2fb2b5f016a367827aed2dc67e362470ed88",
+      "horizontal_overflow": false,
+      "scroll_width": 1280,
+      "inner_width": 1280
+    },
+    {
+      "name": "session-390",
+      "title": "今日客房 · 2026-11-30 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997",
+      "note": "手机 390：单列房间卡，无横向溢出。",
+      "viewport": "390x844",
+      "full_page": true,
+      "image_width": 390,
+      "image_height": 2371,
+      "bytes": 108662,
+      "sha256": "5ba18d2bd78e8d990e2fa9e497537c2982fff6e50b9bf6d75bf15e9073acc787",
+      "horizontal_overflow": false,
+      "scroll_width": 390,
+      "inner_width": 390
+    },
+    {
+      "name": "room-103-390",
+      "title": "103 临溪套房 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997/rooms/R-103",
+      "note": "手机 390：清单与验收表单单列。",
+      "viewport": "390x844",
+      "full_page": true,
+      "image_width": 390,
+      "image_height": 1880,
+      "bytes": 71699,
+      "sha256": "aae5b7fe1200e1e6d1ecaf5453fd96b8108ccbc83fde10e66a7cfb4515edea90",
+      "horizontal_overflow": false,
+      "scroll_width": 390,
+      "inner_width": 390
+    },
+    {
+      "name": "handover-390",
+      "title": "交房单 · 2026-11-30",
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997/handover",
+      "note": "手机 390：交房单表格收窄，保留全部列。",
+      "viewport": "390x844",
+      "full_page": true,
+      "image_width": 390,
+      "image_height": 2083,
+      "bytes": 74999,
+      "sha256": "705f24491f231f30323dc16eeac6c5f0c292e1517c0c07ba22b37dca11b4a737",
+      "horizontal_overflow": false,
+      "scroll_width": 390,
+      "inner_width": 390
+    },
+    {
+      "name": "blank-390",
+      "title": "今日客房 · 2026-11-30 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/sessions/e92a58267032",
+      "note": "手机 390 空白日：空态说明与补录入口。",
+      "viewport": "390x844",
+      "full_page": true,
+      "image_width": 390,
+      "image_height": 1360,
+      "bytes": 50475,
+      "sha256": "54c8ac2b632a174c0f309e4d3bbb3aff2b0cdb7b4f53ae71f693e4f67e0f581d",
+      "horizontal_overflow": false,
+      "scroll_width": 390,
+      "inner_width": 390
+    },
+    {
+      "name": "records-390",
+      "title": "交房记录 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/records",
+      "note": "手机 390 交房记录：样例日与空白日都在，时间本地化。",
+      "viewport": "390x844",
+      "full_page": true,
+      "image_width": 390,
+      "image_height": 844,
+      "bytes": 36573,
+      "sha256": "40db60089dff26807200b453b08fd99c2ab1bc5c07d19aca70df2c863dfaa915",
+      "horizontal_overflow": false,
+      "scroll_width": 390,
+      "inner_width": 390
+    },
+    {
+      "name": "focus-390x520",
+      "title": "103 临溪套房 · Room Turn",
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997/rooms/R-103",
+      "note": "390x520 手机键盘高度：备注输入框聚焦，表单不被遮挡。",
+      "viewport": "390x520",
+      "full_page": false,
+      "image_width": 390,
+      "image_height": 520,
+      "bytes": 23612,
+      "sha256": "c41d3cb20d837b13dea0bc13f1f7f9ae38768c37a9835cc983adb17d45bf4b7f",
+      "horizontal_overflow": false,
+      "scroll_width": 390,
+      "inner_width": 390
+    }
+  ],
+  "http_checks": [
+    {
+      "url": "/",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "POST /app/sessions/sample (followed)",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app (recent)",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app/sessions/7c114cfa1997",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app/sessions/7c114cfa1997/rooms/R-103",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app/sessions/7c114cfa1997/rooms/R-102",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app/sessions/7c114cfa1997/rooms/R-105",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app/sessions/7c114cfa1997/rooms/R-101",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "POST /R-101/handover",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "R-103 before blocked inspect",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "POST /R-103/inspect (pending items)",
+      "status": 400,
+      "expect": 400
+    },
+    {
+      "url": "POST /R-102/inspect (photo)",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/photos/7c114cfa1997-R-102-73703862.png",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "POST /R-103/start (stale revision=1)",
+      "status": 409,
+      "expect": 409
+    },
+    {
+      "url": "/app/sessions/7c114cfa1997/handover",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app/sessions/7c114cfa1997/handover.csv",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app/sessions/7c114cfa1997/handover.md",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app/records",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/help",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app/assistant",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app/settings/ai",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app/sessions/nope",
+      "status": 404,
+      "expect": 404
+    },
+    {
+      "url": "/photos/../room-turn.db",
+      "status": 404,
+      "expect": 404
+    },
+    {
+      "url": "/app/records (final)",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "session mobile",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "room mobile",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "handover mobile",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "/app before blank",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "POST /app/sessions/blank (followed)",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "records mobile",
+      "status": 200,
+      "expect": 200
+    },
+    {
+      "url": "room focus mobile",
+      "status": 200,
+      "expect": 200
+    }
+  ],
+  "errors": {
+    "blocked_400": {
+      "status": 400,
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997/rooms/R-103/inspect",
+      "text": "还有必要项未通过：台面、垃圾；先完成清洁再提交验收"
+    },
+    "stale_409": {
+      "status": 409,
+      "url": "http://127.0.0.1:8791/app/sessions/7c114cfa1997/rooms/R-103/start",
+      "text": "页面已更新（3），请刷新后再提交。"
+    }
+  },
+  "exports": {
+    "csv": {
+      "path": "D:\\agent-portfolio\\_new24\\room-turn\\assets\\evidence\\room-turn-v0.1.3-handover.csv",
+      "bytes": 588,
+      "sha256": "912093430e85952f90218edae033588171a9d88ca0f664c88f653dd852945792"
+    },
+    "markdown": {
+      "path": "D:\\agent-portfolio\\_new24\\room-turn\\assets\\evidence\\room-turn-v0.1.3-handover.md",
+      "bytes": 1180,
+      "sha256": "7f00753114bef8a0daeaafb499e9dafc99f194ab520ed3a73245e9c07ab803af"
+    },
+    "uploaded_photo": {
+      "path": "D:\\agent-portfolio\\_new24\\room-turn\\assets\\evidence\\room-turn-v0.1.3-uploaded-photo.png",
+      "bytes": 17273,
+      "sha256": "2e1af6eda58543a1a761767c9ab47f1e57a9865162bf6392413dd107f3bced4e"
+    }
+  },
+  "assertions": {
+    "all_http_as_expected": true,
+    "no_horizontal_overflow": true,
+    "blocked_inspect_status_400": true,
+    "stale_revision_status_409": true,
+    "photo_link_served": true,
+    "initial_two_urgent_one_rework_one_ready": true
+  }
+}

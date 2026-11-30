@@ -1,33 +1,61 @@
-"""FastAPI + Jinja 页面装配。"""
+"""FastAPI + Jinja 页面装配：今日客房、单房清单、验收和交房。"""
 from __future__ import annotations
 
 import csv
 import io
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 from uuid import uuid4
 
-from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi import FastAPI, Form, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from room_turn.adapters.db import init_db, store
+from room_turn.adapters.db import RevisionConflict, init_db, store
 from room_turn.adapters.model_api import OpenAICompatibleClient
 from room_turn.app.assistant import generate_draft
-from room_turn.app.service import execute
-from room_turn.domain.reconcile import DomainError
+from room_turn.app.service import (
+    apply_action,
+    create_from_csv,
+    create_week,
+    execute,
+    result_for,
+    state_for,
+)
+from room_turn.domain.handover import (
+    DomainError,
+    build_report,
+    export_markdown,
+    export_rooms_csv,
+    seed_state,
+)
 from room_turn.iface.config import PRODUCT
 from room_turn.iface.settings_store import SettingsError, SettingsStore
 from room_turn.ports.model_client import ModelClient, ModelError
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS_PATH = ROOT / "data" / "settings.json"
-SLUG = PRODUCT.get("slug") or PRODUCT.get("repo") or "room-turn"
-KIND = PRODUCT.get("kind") or SLUG
+PHOTOS_DIR = ROOT / "data" / "photos"
+SLUG = PRODUCT.get("slug") or "room-turn"
 settings_store = SettingsStore(SETTINGS_PATH)
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
 TEMPLATES.env.globals["p"] = PRODUCT
+
+
+def _local_dt(value: Any) -> str:
+    try:
+        parsed = datetime.fromisoformat(str(value))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone().strftime("%Y-%m-%d %H:%M")
+    except (TypeError, ValueError):
+        return str(value or "")
+
+
+TEMPLATES.env.filters["localdt"] = _local_dt
 
 app = FastAPI(title=PRODUCT["name"])
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
@@ -62,31 +90,299 @@ def _save_draft(text: str) -> dict[str, Any]:
     return draft
 
 
-def values(request: Request) -> dict[str, str]:
-    return {name: request.query_params.get(name, "") for name in request.query_params}
+def _load_session(record_id: str) -> dict[str, Any] | None:
+    record = store.get(record_id)
+    if record is None or record["kind"] != "room-turn-session":
+        return None
+    return record
+
+
+def _session_context(record: dict[str, Any], *, error: str = "", notice: str = "") -> dict[str, Any]:
+    state = state_for(record)
+    report = result_for(state)
+    return {
+        "rec": record, "state": state, "report": report,
+        "revision": int((record.get("fields") or {}).get("revision", 1)),
+        "error": error, "notice": notice,
+    }
+
+
+def _room_context(record: dict[str, Any], room_id: str, *, error: str = "", notice: str = "") -> dict[str, Any]:
+    state = state_for(record)
+    report = result_for(state)
+    room = next((item for item in report["rooms"] if item["id"] == room_id), None)
+    if room is None:
+        raise KeyError(room_id)
+    return {
+        "rec": record, "state": state, "report": report, "room": room,
+        "revision": int((record.get("fields") or {}).get("revision", 1)),
+        "error": error, "notice": notice,
+    }
+
+
+def _not_found(request: Request, message: str = "记录不存在"):
+    return TEMPLATES.TemplateResponse(request, "not_found.html", {"message": message}, status_code=404)
+
+
+def _workbench_context(*, values: dict[str, Any] | None = None, error: str = "", draft: dict[str, Any] | None = None) -> dict[str, Any]:
+    return {
+        "values": values or {},
+        "draft": draft,
+        "records": store.list("room-turn-session", 6),
+        "sample": build_report(seed_state("2026-11-30")),
+        "sample_fields": PRODUCT["sample"],
+        "today": date.today().isoformat(),
+        "error": error,
+    }
+
+
+def _save_photo(upload: UploadFile, record_id: str, room_id: str) -> str:
+    filename = getattr(upload, "filename", "") or ""
+    if not filename:
+        return ""
+    suffix = Path(filename).suffix.lower()
+    if suffix not in {".png", ".jpg", ".jpeg", ".webp"}:
+        raise DomainError("照片只支持 PNG、JPG 或 WebP")
+    data = upload.file.read(6 * 1024 * 1024 + 1)
+    if len(data) > 6 * 1024 * 1024:
+        raise DomainError("照片不能超过 5 MB")
+    if not (data.startswith(b"\x89PNG\r\n\x1a\n") or data.startswith(b"\xff\xd8\xff") or
+            (data.startswith(b"RIFF") and data[8:12] == b"WEBP")):
+        raise DomainError("照片内容不是有效的 PNG/JPG/WebP")
+    PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+    name = f"{record_id}-{room_id}-{uuid4().hex[:8]}{suffix}"
+    (PHOTOS_DIR / name).write_bytes(data)
+    return name
+
+
+async def _mutate(request: Request, record_id: str, action: str, room_id: str = "", extra: dict[str, Any] | None = None):
+    record = _load_session(record_id)
+    if record is None:
+        return _not_found(request)
+    form = await request.form()
+    fields = {key: str(value) for key, value in form.items() if not hasattr(value, "filename")}
+    fields.update(extra or {})
+    if room_id:
+        fields["room_id"] = room_id
+    actor = str(form.get("actor") or "").strip()
+    try:
+        expected = int(fields.get("base_revision", "0") or 0)
+        current = int((record.get("fields") or {}).get("revision", 0))
+        if current != expected:
+            message = f"页面已更新（{current}），请刷新后再提交。"
+            context = _room_context(record, room_id, error=message) if room_id else _session_context(record, error=message)
+            template = "room.html" if room_id else "session.html"
+            return TEMPLATES.TemplateResponse(request, template, context, status_code=409)
+        state = apply_action(state_for(record), action, fields, actor)
+        result = result_for(state)
+        store.update(record_id, expected, result["status"], {"state": state}, result)
+    except RevisionConflict as exc:
+        fresh = _load_session(record_id)
+        if fresh is None:
+            return _not_found(request)
+        message = f"页面已更新（{exc.current}），请刷新后再提交。"
+        context = _room_context(fresh, room_id, error=message) if room_id else _session_context(fresh, error=message)
+        template = "room.html" if room_id else "session.html"
+        return TEMPLATES.TemplateResponse(request, template, context, status_code=409)
+    except Exception as exc:
+        fresh = _load_session(record_id)
+        if fresh is None:
+            return _not_found(request)
+        message = str(exc) if isinstance(exc, ValueError) else "保存失败，请刷新后重试。"
+        context = _room_context(fresh, room_id, error=message) if room_id else _session_context(fresh, error=message)
+        template = "room.html" if room_id else "session.html"
+        return TEMPLATES.TemplateResponse(request, template, context, status_code=400)
+    notice = ACTION_NOTICES.get(action, "已保存")
+    if room_id:
+        return RedirectResponse(f"/app/sessions/{record_id}/rooms/{room_id}?notice={quote(notice)}", status_code=303)
+    return RedirectResponse(f"/app/sessions/{record_id}?notice={quote(notice)}", status_code=303)
+
+
+ACTION_NOTICES = {
+    "start": "清洁已开始",
+    "check": "清洁项已记录",
+    "inspect": "验收结果已记录",
+    "duplicate": "重复签到已核对",
+    "handover": "客房已交房",
+    "reopen": "已退回返工",
+    "room": "房间已加入",
+}
 
 
 @app.get("/", response_class=HTMLResponse)
 def landing(request: Request):
-    sample = execute(PRODUCT["sample"])["result"]
+    sample = build_report(seed_state("2026-11-30"))
     return TEMPLATES.TemplateResponse(request, "landing.html", {"sample": sample})
 
 
 @app.get("/app", response_class=HTMLResponse)
 def workbench(request: Request):
     draft = None
-    vals = {}
+    vals: dict[str, Any] = {}
     draft_id = request.query_params.get("draft")
     if draft_id:
         rec = store.get(draft_id)
         if rec and rec["kind"] == "assistant-draft":
             draft = rec
             vals = rec["fields"]
-    return TEMPLATES.TemplateResponse(request, "index.html", {
-        "values": vals, "records": store.list("room-turn", 6), "draft": draft, "error": None,
-    })
+    return TEMPLATES.TemplateResponse(request, "workbench.html", _workbench_context(values=vals, draft=draft))
 
 
+@app.post("/app/sessions/sample")
+async def create_sample(request: Request, turn_date: str = Form("")):
+    try:
+        data = create_week("sample", turn_date)
+    except DomainError as exc:
+        return TEMPLATES.TemplateResponse(request, "workbench.html",
+                                          _workbench_context(values={"turn_date": turn_date}, error=str(exc)), status_code=400)
+    store.save("room-turn-session", data["status"], data["fields"], data["result"], data["id"])
+    return RedirectResponse(f"/app/sessions/{data['id']}", status_code=303)
+
+
+@app.post("/app/sessions/blank")
+async def create_blank(request: Request, turn_date: str = Form("")):
+    try:
+        data = create_week("blank", turn_date)
+    except DomainError as exc:
+        return TEMPLATES.TemplateResponse(request, "workbench.html",
+                                          _workbench_context(values={"turn_date": turn_date}, error=str(exc)), status_code=400)
+    store.save("room-turn-session", data["status"], data["fields"], data["result"], data["id"])
+    return RedirectResponse(f"/app/sessions/{data['id']}", status_code=303)
+
+
+@app.post("/app/sessions/import")
+async def create_import(
+    request: Request,
+    rooms: str = Form(""),
+    checks: str = Form(""),
+    now: str = Form(""),
+    turn_date: str = Form(""),
+):
+    values = {"rooms": rooms, "checks": checks, "now": now, "turn_date": turn_date}
+    try:
+        data = create_from_csv(values, turn_date)
+    except DomainError as exc:
+        return TEMPLATES.TemplateResponse(request, "workbench.html",
+                                          _workbench_context(values=values, error=str(exc)), status_code=400)
+    store.save("room-turn-session", data["status"], data["fields"], data["result"], data["id"])
+    return RedirectResponse(f"/app/sessions/{data['id']}", status_code=303)
+
+
+@app.get("/app/sessions/{record_id}", response_class=HTMLResponse)
+def session_page(request: Request, record_id: str):
+    record = _load_session(record_id)
+    if record is None:
+        return _not_found(request)
+    return TEMPLATES.TemplateResponse(request, "session.html", _session_context(
+        record, notice=request.query_params.get("notice", ""), error=request.query_params.get("error", ""),
+    ))
+
+
+@app.get("/app/sessions/{record_id}/rooms/{room_id}", response_class=HTMLResponse)
+def room_page(request: Request, record_id: str, room_id: str):
+    record = _load_session(record_id)
+    if record is None:
+        return _not_found(request)
+    try:
+        context = _room_context(record, room_id, notice=request.query_params.get("notice", ""), error=request.query_params.get("error", ""))
+    except KeyError:
+        return _not_found(request, "房间不存在")
+    return TEMPLATES.TemplateResponse(request, "room.html", context)
+
+
+@app.post("/app/sessions/{record_id}/rooms")
+async def add_room(request: Request, record_id: str):
+    return await _mutate(request, record_id, "room")
+
+
+@app.post("/app/sessions/{record_id}/rooms/{room_id}/start")
+async def start_room(request: Request, record_id: str, room_id: str):
+    return await _mutate(request, record_id, "start", room_id)
+
+
+@app.post("/app/sessions/{record_id}/rooms/{room_id}/check")
+async def check_room_item(request: Request, record_id: str, room_id: str):
+    return await _mutate(request, record_id, "check", room_id)
+
+
+@app.post("/app/sessions/{record_id}/rooms/{room_id}/inspect")
+async def inspect(request: Request, record_id: str, room_id: str):
+    record = _load_session(record_id)
+    if record is None:
+        return _not_found(request)
+    form = await request.form()
+    photo_name = ""
+    upload = form.get("photo")
+    if getattr(upload, "filename", ""):
+        try:
+            photo_name = _save_photo(upload, record_id, room_id)
+        except DomainError as exc:
+            return TEMPLATES.TemplateResponse(request, "room.html",
+                                              _room_context(record, room_id, error=str(exc)), status_code=400)
+    return await _mutate(request, record_id, "inspect", room_id, {"photo": photo_name})
+
+
+@app.post("/app/sessions/{record_id}/rooms/{room_id}/duplicate")
+async def duplicate(request: Request, record_id: str, room_id: str):
+    return await _mutate(request, record_id, "duplicate", room_id)
+
+
+@app.post("/app/sessions/{record_id}/rooms/{room_id}/handover")
+async def handover_room(request: Request, record_id: str, room_id: str):
+    return await _mutate(request, record_id, "handover", room_id)
+
+
+@app.post("/app/sessions/{record_id}/rooms/{room_id}/reopen")
+async def reopen_room(request: Request, record_id: str, room_id: str):
+    return await _mutate(request, record_id, "reopen", room_id)
+
+
+@app.get("/app/sessions/{record_id}/handover", response_class=HTMLResponse)
+def handover_page(request: Request, record_id: str):
+    record = _load_session(record_id)
+    if record is None:
+        return _not_found(request)
+    return TEMPLATES.TemplateResponse(request, "handover.html", _session_context(record))
+
+
+@app.get("/app/sessions/{record_id}/handover.csv")
+def handover_csv(record_id: str):
+    record = _load_session(record_id)
+    if record is None:
+        return PlainTextResponse("记录不存在", status_code=404)
+    report = result_for(state_for(record))
+    return PlainTextResponse(export_rooms_csv(report), media_type="text/csv; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="room-turn-{record_id}.csv"'})
+
+
+@app.get("/app/sessions/{record_id}/handover.md")
+def handover_md(record_id: str):
+    record = _load_session(record_id)
+    if record is None:
+        return PlainTextResponse("记录不存在", status_code=404)
+    report = result_for(state_for(record))
+    return PlainTextResponse(export_markdown(report), media_type="text/markdown; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="room-turn-{record_id}.md"'})
+
+
+@app.get("/photos/{name}")
+def photo(name: str):
+    if Path(name).name != name:
+        return PlainTextResponse("照片不存在", status_code=404)
+    path = PHOTOS_DIR / name
+    if not path.is_file():
+        return PlainTextResponse("照片不存在", status_code=404)
+    return FileResponse(path)
+
+
+@app.get("/app/records", response_class=HTMLResponse)
+def records(request: Request):
+    sessions = store.list("room-turn-session", 40)
+    legacy = store.list("room-turn", 20)
+    return TEMPLATES.TemplateResponse(request, "records.html", {"sessions": sessions, "legacy": legacy})
+
+
+# ---- v0.1.1 CSV 工作台，保留旧链接和 CLI 兼容 ----
 @app.post("/app/run")
 async def run_product(request: Request):
     form = await request.form()
@@ -95,10 +391,7 @@ async def run_product(request: Request):
         name = item["name"]
         if item.get("type") == "file":
             upload = form.get(name)
-            if upload and getattr(upload, "filename", ""):
-                fields[name] = {"filename": upload.filename, "size": 0}
-            else:
-                fields[name] = ""
+            fields[name] = {"filename": upload.filename, "size": 0} if upload and getattr(upload, "filename", "") else ""
         else:
             fields[name] = str(form.get(name, ""))
     try:
@@ -111,17 +404,14 @@ async def run_product(request: Request):
     return RedirectResponse(f"/app/records/{data['id']}", status_code=303)
 
 
-@app.get("/app/records", response_class=HTMLResponse)
-def record_list(request: Request):
-    return TEMPLATES.TemplateResponse(request, "list.html", {"records": store.list("room-turn", 40)})
-
-
 @app.get("/app/records/{record_id}.md", response_class=PlainTextResponse)
 def export_md(record_id: str):
     rec = store.get(record_id)
     if rec is None:
         return PlainTextResponse("记录不存在", status_code=404)
-    return PlainTextResponse(_markdown(rec), media_type="text/markdown; charset=utf-8",
+    if rec["kind"] == "room-turn-session":
+        return RedirectResponse(f"/app/sessions/{record_id}/handover.md", status_code=303)
+    return PlainTextResponse(_legacy_markdown(rec), media_type="text/markdown; charset=utf-8",
                              headers={"Content-Disposition": f'attachment; filename="{record_id}.md"'})
 
 
@@ -130,13 +420,15 @@ def export_csv(record_id: str):
     rec = store.get(record_id)
     if rec is None:
         return PlainTextResponse("记录不存在", status_code=404)
+    if rec["kind"] == "room-turn-session":
+        return RedirectResponse(f"/app/sessions/{record_id}/handover.csv", status_code=303)
     content = rec["result"].get("artifact", {}).get("content", "")
     if not content:
         rows = [{"label": m["label"], "value": m["value"]} for m in rec["result"].get("metrics", [])]
         out = io.StringIO()
-        w = csv.DictWriter(out, fieldnames=["label", "value"])
-        w.writeheader()
-        w.writerows(rows)
+        writer = csv.DictWriter(out, fieldnames=["label", "value"])
+        writer.writeheader()
+        writer.writerows(rows)
         content = out.getvalue()
     return PlainTextResponse(content, media_type="text/csv; charset=utf-8",
                              headers={"Content-Disposition": f'attachment; filename="{record_id}.csv"'})
@@ -146,11 +438,13 @@ def export_csv(record_id: str):
 def record_detail(request: Request, record_id: str):
     rec = store.get(record_id)
     if rec is None:
-        return PlainTextResponse("记录不存在", status_code=404)
+        return _not_found(request)
+    if rec["kind"] == "room-turn-session":
+        return RedirectResponse(f"/app/sessions/{record_id}", status_code=303)
     return TEMPLATES.TemplateResponse(request, "record.html", {"rec": rec})
 
 
-def _markdown(rec: dict[str, Any]) -> str:
+def _legacy_markdown(rec: dict[str, Any]) -> str:
     lines = [f"# {rec['result']['title']}", "", rec["result"]["summary"], ""]
     for m in rec["result"].get("metrics", []):
         lines.append(f"- **{m['label']}**：{m['value']}")
@@ -164,26 +458,31 @@ def _markdown(rec: dict[str, Any]) -> str:
         elif section.get("type") == "list":
             for item in section.get("items", []):
                 lines.append(f"- {item}")
-        else:
-            lines.append(section.get("text", ""))
     return "\n".join(lines) + "\n"
 
 
 @app.get("/app/assistant")
 def assistant_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "text": "", "proposal": None, "draft_id": "", "error": ""})
+    return TEMPLATES.TemplateResponse(request, "assistant.html", {
+        "p": PRODUCT, "ai": settings_store.ai_view(), "text": "", "proposal": None, "draft_id": "", "error": "",
+    })
 
 
 @app.post("/app/assistant")
 def assistant_run(request: Request, text: str = Form("")):
-    ai = settings_store.ai_view()
     try:
         draft = _save_draft(text)
     except SettingsError as exc:
-        return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": str(exc)})
+        return TEMPLATES.TemplateResponse(request, "assistant.html", {
+            "p": PRODUCT, "ai": settings_store.ai_view(), "text": text, "proposal": None, "draft_id": "", "error": str(exc),
+        })
     except ModelError as exc:
-        return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": exc.message})
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": draft, "draft_id": draft["draft_id"], "error": ""})
+        return TEMPLATES.TemplateResponse(request, "assistant.html", {
+            "p": PRODUCT, "ai": settings_store.ai_view(), "text": text, "proposal": None, "draft_id": "", "error": exc.message,
+        })
+    return TEMPLATES.TemplateResponse(request, "assistant.html", {
+        "p": PRODUCT, "ai": settings_store.ai_view(), "text": text, "proposal": draft, "draft_id": draft["draft_id"], "error": "",
+    })
 
 
 @app.get("/app/me", response_class=HTMLResponse)
@@ -197,14 +496,16 @@ def settings_page(request: Request):
 
 
 @app.post("/app/settings")
-def save_profile(display_name: str = Form("本机用户"), unit: str = Form("件")):
+def save_profile(display_name: str = Form("本机用户"), unit: str = Form("间")):
     save_settings(display_name, unit)
     return RedirectResponse("/app/settings", status_code=303)
 
 
 @app.get("/app/settings/ai")
 def ai_settings_page(request: Request, saved: int = 0):
-    return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "", "saved": bool(saved)})
+    return TEMPLATES.TemplateResponse(request, "settings_ai.html", {
+        "p": PRODUCT, "ai": settings_store.ai_view(), "error": "", "saved": bool(saved),
+    })
 
 
 @app.post("/app/settings/ai")
@@ -217,13 +518,17 @@ def save_ai(base_url: str = Form(""), model: str = Form(""), api_key: str = Form
 def test_ai(request: Request):
     config = settings_store.ai_config()
     if config is None:
-        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "先保存 Base URL、模型名和 Key，再测试", "saved": False})
+        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {
+            "p": PRODUCT, "ai": settings_store.ai_view(), "error": "先保存 Base URL、模型名和 Key，再测试", "saved": False,
+        })
     try:
         build_model_client(config).test_connection()
     except (ModelError, SettingsError) as exc:
         message = exc.message if isinstance(exc, ModelError) else str(exc)
         settings_store.mark_test(False, message)
-        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": message, "saved": False})
+        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {
+            "p": PRODUCT, "ai": settings_store.ai_view(), "error": message, "saved": False,
+        })
     settings_store.mark_test(True)
     return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
 
