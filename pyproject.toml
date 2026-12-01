@@ -1,11 +1,11 @@
 [project]
 name = "room-turn"
-version = "0.1.3"
+version = "0.1.4"
 description = "退房到入住的客房清洁验收：按入住紧迫度排房，逐项检查、返工并交房。"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
-authors = [{name = "小米"}]
+authors = [{name = "罗之之"}]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",

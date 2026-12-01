@@ -11,6 +11,10 @@ def test_landing_and_workbench():
     assert 'Room Turn' in home.text
     assert "真实样例的结果" in home.text
     assert client.get("/app").status_code == 200
+    help_page = client.get("/help")
+    assert help_page.status_code == 200
+    assert "罗之之" in help_page.text and "15071889700" in help_page.text
+    assert "小米" not in help_page.text
 
 
 def test_run_detail_export_and_settings():
