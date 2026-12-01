@@ -3,16 +3,18 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 from uuid import uuid4
 
-from fastapi import FastAPI, Form, Request, UploadFile
+from fastapi import FastAPI, Form, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.datastructures import UploadFile
 
 from room_turn.adapters.db import RevisionConflict, init_db, store
 from room_turn.adapters.model_api import OpenAICompatibleClient
@@ -37,7 +39,7 @@ from room_turn.iface.settings_store import SettingsError, SettingsStore
 from room_turn.ports.model_client import ModelClient, ModelError
 
 ROOT = Path(__file__).resolve().parents[2]
-SETTINGS_PATH = ROOT / "data" / "settings.json"
+SETTINGS_PATH = Path(os.getenv("ROOM_TURN_SETTINGS", str(ROOT / "data" / "settings.json")))
 PHOTOS_DIR = ROOT / "data" / "photos"
 SLUG = PRODUCT.get("slug") or "room-turn"
 settings_store = SettingsStore(SETTINGS_PATH)
@@ -313,7 +315,7 @@ async def inspect(request: Request, record_id: str, room_id: str):
     form = await request.form()
     photo_name = ""
     upload = form.get("photo")
-    if getattr(upload, "filename", ""):
+    if isinstance(upload, UploadFile) and upload.filename:
         try:
             photo_name = _save_photo(upload, record_id, room_id)
         except DomainError as exc:
@@ -386,12 +388,13 @@ def records(request: Request):
 @app.post("/app/run")
 async def run_product(request: Request):
     form = await request.form()
-    fields = {}
+    fields: dict[str, Any] = {}
     for item in PRODUCT["fields"]:
         name = item["name"]
         if item.get("type") == "file":
             upload = form.get(name)
-            fields[name] = {"filename": upload.filename, "size": 0} if upload and getattr(upload, "filename", "") else ""
+            filename = getattr(upload, "filename", "") if upload is not None else ""
+            fields[name] = {"filename": filename, "size": 0} if filename else ""
         else:
             fields[name] = str(form.get(name, ""))
     try:
@@ -491,14 +494,16 @@ def me(request: Request):
 
 
 @app.get("/app/settings")
-def settings_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "settings.html", {"p": PRODUCT, "settings": load_settings(), "ai": settings_store.ai_view()})
+def settings_page(request: Request, saved: int = 0):
+    return TEMPLATES.TemplateResponse(request, "settings.html", {
+        "p": PRODUCT, "settings": load_settings(), "ai": settings_store.ai_view(), "saved": bool(saved),
+    })
 
 
 @app.post("/app/settings")
 def save_profile(display_name: str = Form("本机用户"), unit: str = Form("间")):
     save_settings(display_name, unit)
-    return RedirectResponse("/app/settings", status_code=303)
+    return RedirectResponse("/app/settings?saved=1", status_code=303)
 
 
 @app.get("/app/settings/ai")

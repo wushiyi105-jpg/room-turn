@@ -1,7 +1,9 @@
 """产品配置：文案、字段、样例和主题只在这里改。"""
 from __future__ import annotations
 
-PRODUCT = {
+from typing import Any
+
+PRODUCT: dict[str, Any] = {
   "name": "Room Turn",
   "scope": "local",
   "slug": "room-turn",
@@ -11,7 +13,7 @@ PRODUCT = {
   "headline": "下一位客人到之前，哪间房还不能交。",
   "deck": "按入住时间排房，逐项核对清洁；必要项未通过就阻塞交房，返工保留每一次检查。",
   "action": "打开今日客房",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "author": "罗之之",
   "author_phone": "15071889700",
   "steps": ["排退房与入住", "下发清洁清单", "验收与返工", "交房并留档"],

@@ -125,7 +125,7 @@ def seed_state(turn_date: str = "2026-11-30") -> dict[str, Any]:
     base = day
     at_1310 = f"{base}T13:10:00+08:00"
     at_1320 = f"{base}T13:20:00+08:00"
-    state = {
+    state: dict[str, Any] = {
         "turn_date": day,
         "property": "青屿小筑",
         "as_of": f"{base}T13:50:00+08:00",
@@ -430,11 +430,11 @@ def build_report(state: dict[str, Any]) -> dict[str, Any]:
     ready = sum(1 for room in rooms if room["can_handover"])
     rework = sum(1 for room in rooms if room["status"] == "rework")
     duplicate_open = sum(1 for room in rooms if room["duplicate_open"])
-    blockers = sum(1 for room in rooms if room["blockers"])
+    blocked_count = sum(1 for room in rooms if room["blockers"])
     if not rooms:
         status = "empty"
         summary = "今天还没有客房；先建空白日或导入退房与入住时间。"
-    elif rework or blockers:
+    elif rework or blocked_count:
         status = "partial"
         parts = [f"{due_soon} 间临近入住"]
         if rework:
@@ -470,7 +470,7 @@ def build_report(state: dict[str, Any]) -> dict[str, Any]:
         "rework": rework,
         "handed": handed,
         "duplicate_open": duplicate_open,
-        "blockers": blockers,
+        "blockers": blocked_count,
         "room_count": len(rooms),
     }
 
@@ -651,7 +651,7 @@ def state_from_csv(fields: dict[str, Any], turn_date: str = "") -> dict[str, Any
         now = now.astimezone()
     day = _date(turn_date or now.date().isoformat(), "交房日期")
     check_map = {(row["room"], row["item"]): row["result"].lower() for row in checks}
-    state = {"turn_date": day, "property": "青屿小筑", "as_of": now.isoformat(timespec="minutes"), "rooms": []}
+    state: dict[str, Any] = {"turn_date": day, "property": "青屿小筑", "as_of": now.isoformat(timespec="minutes"), "rooms": []}
     for index, row in enumerate(room_rows, 1):
         labels = [label.strip() for label in row["items"].replace("；", ";").split(";") if label.strip()]
         items = [

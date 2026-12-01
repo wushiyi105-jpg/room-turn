@@ -1,6 +1,8 @@
 from fastapi.testclient import TestClient
 
+from room_turn.iface import web
 from room_turn.iface.config import PRODUCT
+from room_turn.iface.settings_store import SettingsStore
 from room_turn.iface.web import app
 
 
@@ -27,6 +29,37 @@ def test_run_detail_export_and_settings():
     assert client.get(url + ".md").status_code == 200
     assert client.get("/app/me").status_code == 200
     assert client.get("/app/settings").status_code == 200
+
+
+def test_settings_save_redirect_and_refresh_keep_values(tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "settings_store", SettingsStore(tmp_path / "settings.json"))
+    client = TestClient(web.app)
+
+    initial = client.get("/app/settings")
+    assert initial.status_code == 200
+    assert 'value="本机用户"' in initial.text
+    assert 'value="件"' in initial.text
+    assert "设置已保存" not in initial.text
+
+    response = client.post(
+        "/app/settings",
+        data={"display_name": "罗师傅", "unit": "间"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/app/settings?saved=1"
+
+    saved = client.get(response.headers["location"])
+    assert saved.status_code == 200
+    assert "设置已保存；刷新后仍会保留当前称呼和单位。" in saved.text
+    assert 'value="罗师傅"' in saved.text
+    assert 'value="间"' in saved.text
+
+    refreshed = client.get("/app/settings")
+    assert refreshed.status_code == 200
+    assert "设置已保存" not in refreshed.text
+    assert 'value="罗师傅"' in refreshed.text
+    assert 'value="间"' in refreshed.text
 
 
 def test_bad_input_returns_form_error():

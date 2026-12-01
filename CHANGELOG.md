@@ -1,5 +1,14 @@
 # 变更记录
 
+## 0.1.5 · 2026-12-01
+
+- 包级 mypy 加入 dev 依赖与 CI：`uv run mypy room_turn`，20 个源文件 0 问题；修复 `PRODUCT` 收窄、状态字典推断、旧 CSV 字段和上传文件联合类型等 9 个类型错误。
+- 设置页保存改为 POST 303 到 `/app/settings?saved=1`，GET 显示「设置已保存；刷新后仍会保留当前称呼和单位。」；去掉查询串刷新后提示消失，称呼和单位保留。
+- 新增 `ROOM_TURN_SETTINGS`，截图和测试可指向隔离设置文件，不覆盖本机 `data/settings.json`。
+- 新增 4 张同提交 Edge 截图：1280 初始 / 保存后 / 刷新后、390 保存后，全部 `scrollWidth <= clientWidth`；15 项检查全为 true，见 `assets/evidence/room-turn-v0.1.5-settings.json`。
+- 同步 README 作者为签名映射的「罗之之 · 15071889700」，与 `pyproject.toml`、`PRODUCT` 和帮助页一致。
+- 本地 32/32、ruff、mypy、`uv sync --locked`、Alembic upgrade head 通过；业务逻辑、数据库迁移和导出格式未变。
+
 ## 0.1.4 · 2026-12-01
 
 - 署名补丁：按 `signature-map.md` 将作者从 `小米` 修正为 `罗之之`，补充联系方式 `15071889700`。

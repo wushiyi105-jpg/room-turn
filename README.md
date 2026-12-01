@@ -24,7 +24,7 @@ uv run python -m room_turn demo
 uv run python -m room_turn web --port 8000
 ```
 
-打开 `http://127.0.0.1:8000`。数据库默认 `data/room-turn.db`，可用 `ROOM_TURN_DB` 覆盖；验收照片写 `data/photos`，单张上限 5 MB。
+打开 `http://127.0.0.1:8000`。数据库默认 `data/room-turn.db`，可用 `ROOM_TURN_DB` 覆盖；设置默认 `data/settings.json`，可用 `ROOM_TURN_SETTINGS` 指向隔离文件；验收照片写 `data/photos`，单张上限 5 MB。
 
 ## 主流程
 
@@ -63,6 +63,7 @@ FastAPI + Jinja + SQLite + SQLAlchemy + Alembic + Pydantic + Typer，Python ≥3
 
 ```powershell
 uv run ruff check .
+uv run mypy room_turn
 uv run pytest
 uv run alembic upgrade head
 ```
@@ -79,7 +80,7 @@ uv run alembic upgrade head
 
 ## 界面证据
 
-截图由 Playwright + Edge、按真实 CSS 视口截取，全部 18 张见 `assets/shots/`；指标与 SHA-256 见 `assets/evidence/room-turn-v0.1.3-ui.json`，检查清单见 `docs/UI-EVIDENCE.md`。
+截图由 Playwright + Edge、按真实 CSS 视口截取。v0.1.3 的 18 张见 `assets/shots/`，指标与 SHA-256 见 `assets/evidence/room-turn-v0.1.3-ui.json`；v0.1.5 新增设置页桌面 1280 初始/保存/刷新和手机 390 保存后共 4 张，指标见 `assets/evidence/room-turn-v0.1.5-settings.json`。检查清单见 `docs/UI-EVIDENCE.md`。
 
 ## 许可
 
@@ -87,6 +88,7 @@ MIT。
 
 ## 作者
 
-Milton Wouters · 邮箱 MiltonWouters@outlook.com
+罗之之 · GitHub [@wushiyi105-jpg](https://github.com/wushiyi105-jpg) · 15071889700
 
+v0.1.5 补包级 mypy CI 与设置页保存/刷新证据；设置 POST 303 到 `?saved=1`，刷新后提示消失、称呼和单位保留。业务逻辑与 v0.1.4 相同，v0.1.3 的 18 张业务截图继续有效。
 v0.1.4 仅修正署名、联系方式和版本元数据；业务逻辑与 v0.1.3 相同，原有截图继续作为界面证据。
