@@ -12,8 +12,9 @@
 | --- | ---: | ---: | --- |
 | master 分支 | `46662323766` | `142694946116` | success |
 | `v0.1.5` tag | `46662639095` | `142696012124` | success |
+| post-release docs | `46663246334` | `142698188647` | success |
 
-两次运行的步骤 6 都是 `Package mypy`，步骤 7 是 `pytest with JUnit`，均 completed/success；tag CI 的 checkout SHA 为 `f89c52536c88e1fb59d06cc77500fb04d75ae056`。master 工件 `15496335343`，tag 工件 `15495066636`，均为 `pytest-report`。
+两次发布运行的步骤 6 都是 `Package mypy`，步骤 7 是 `pytest with JUnit`，均 completed/success；tag CI 的 checkout SHA 为 `f89c52536c88e1fb59d06cc77500fb04d75ae056`。master 工件 `15496335343`，tag 工件 `15495066636`，均为 `pytest-report`。post-release docs CI 的 checkout 为 `3cdfcb253de7abea37fd29163ad7507c4e4fadf8`（`docs: record v0.1.5 release evidence`）。
 
 - 分支 CI：<https://github.com/wushiyi105-jpg/room-turn/actions/runs/46662323766>
 - Tag CI：<https://github.com/wushiyi105-jpg/room-turn/actions/runs/46662639095>
