@@ -8,6 +8,7 @@
 - 新增 4 张同提交 Edge 截图：1280 初始 / 保存后 / 刷新后、390 保存后，全部 `scrollWidth <= clientWidth`；15 项检查全为 true，见 `assets/evidence/room-turn-v0.1.5-settings.json`。
 - 同步 README 作者为签名映射的「罗之之 · 15071889700」，与 `pyproject.toml`、`PRODUCT` 和帮助页一致。
 - 本地 32/32、ruff、mypy、`uv sync --locked`、Alembic upgrade head 通过；业务逻辑、数据库迁移和导出格式未变。
+- 发布证据见 `docs/RELEASE-EVIDENCE-v0.1.5.md`：master/tag CI、4 张截图哈希与 174,925 bytes 证据包下载复算。
 
 ## 0.1.4 · 2026-12-01
 

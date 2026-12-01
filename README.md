@@ -80,7 +80,7 @@ uv run alembic upgrade head
 
 ## 界面证据
 
-截图由 Playwright + Edge、按真实 CSS 视口截取。v0.1.3 的 18 张见 `assets/shots/`，指标与 SHA-256 见 `assets/evidence/room-turn-v0.1.3-ui.json`；v0.1.5 新增设置页桌面 1280 初始/保存/刷新和手机 390 保存后共 4 张，指标见 `assets/evidence/room-turn-v0.1.5-settings.json`。检查清单见 `docs/UI-EVIDENCE.md`。
+截图由 Playwright + Edge、按真实 CSS 视口截取。v0.1.3 的 18 张见 `assets/shots/`，指标与 SHA-256 见 `assets/evidence/room-turn-v0.1.3-ui.json`；v0.1.5 新增设置页桌面 1280 初始/保存/刷新和手机 390 保存后共 4 张，指标见 `assets/evidence/room-turn-v0.1.5-settings.json`。检查清单见 `docs/UI-EVIDENCE.md`，同提交 CI 与 Release 资产见 `docs/RELEASE-EVIDENCE-v0.1.5.md`。
 
 ## 许可
 
