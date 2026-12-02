@@ -12,6 +12,7 @@
 | --- | ---: | ---: | --- |
 | master 分支 | `46782110049` | `143122677575` | success |
 | `v0.1.6` tag | `46782347392` | `143123482257` | success |
+| post-release docs | `46782713702` | `143124733334` | success |
 
 两次运行的步骤均 completed/success：`uv sync --locked`、`uv run ruff check .`、`Package mypy`、`pytest with JUnit`、`Test counts`、`JUnit log`、`uv run alembic upgrade head`。tag CI 的 checkout SHA 为 `15b92a140c03038e1c7d69e83857748f9e44b7f9`。
 
