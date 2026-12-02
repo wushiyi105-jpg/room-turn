@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}AI 交房复核 · {{ p.name }}{% endblock %}
+{% block body %}
+{% set judgment = review.judgment %}
+{% set explanation = review.explanation %}
+{% set memo = review.memo %}
+<main class="shell review-shell">
+  <a class="backlink" href="/app/sessions/{{ review.source_record_id }}">← 返回今日客房</a>
+  <section class="review-hero">
+    <div>
+      <span class="eyebrow">AI 复核 · {{ review.source.turn_date }}</span>
+      <h1>交房复核 <span class="risk-badge {{ judgment.severity }}">{{ review.severity_label }}</span></h1>
+      <p class="deck">{{ review.source.turn_date }} · {{ review.status_label }} · 源记录 revision {{ review.source.revision }}</p>
+      <div class="review-facts">
+        <span>{{ review.counts.rooms }} 间客房</span>
+        <span>{{ review.counts.blocked }} 间有阻塞</span>
+        <span>{{ review.counts.ready }} 间可交房</span>
+        <span>{{ review.counts.handed }} 间已交房</span>
+      </div>
+    </div>
+    <div class="session-actions">
+      <a class="btn ghost" href="/app/reviews/{{ rec.id }}.md">导出 Markdown</a>
+      <a class="btn ghost" href="/app/sessions/{{ review.source_record_id }}">回到客房</a>
+    </div>
+  </section>
+
+  {% if notice %}<div class="alert ok standalone">{{ notice }}</div>{% endif %}
+  {% if error %}<div class="alert standalone {{ 'conflict' if conflict else '' }}">{{ error }}</div>{% endif %}
+
+  <div class="review-grid">
+    <div class="review-main">
+      <section class="pad review-card">
+        <div class="section-head">
+          <div><span class="eyebrow">判断</span><h2>今天能不能按计划交房</h2></div>
+          <span class="risk-pill {{ judgment.severity }}">{{ review.severity_label }}</span>
+        </div>
+        <p class="review-rationale">{{ judgment.rationale }}</p>
+        <div class="tag-row">
+          {% for item in judgment.categories %}<span class="rule-chip">{{ item }}</span>{% endfor %}
+        </div>
+        {% if judgment.uncertainties %}
+          <div class="review-subblock">
+            <span class="eyebrow">待核实</span>
+            <ul class="bullet">{% for item in judgment.uncertainties %}<li>{{ item }}</li>{% endfor %}</ul>
+          </div>
+        {% endif %}
+        {% if judgment.citations %}
+          <div class="review-subblock">
+            <span class="eyebrow">判断引用</span>
+            <div class="citation-list">
+              {% for item in judgment.citations %}
+                <div class="citation"><code>{{ item.source }}</code><span>{{ item.label }}</span><b>{{ item.value }}</b></div>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="pad review-card">
+        <div class="section-head"><div><span class="eyebrow">解释</span><h2>哪些房被什么卡住</h2></div><span class="revision">数字先由领域层算</span></div>
+        <p class="review-rationale">{{ explanation.summary }}</p>
+        <ul class="bullet review-points">{% for item in explanation.points %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% if explanation.uncertainty %}<p class="fine">待核实：{{ explanation.uncertainty }}</p>{% endif %}
+      </section>
+
+      <section class="pad review-card">
+        <div class="section-head"><div><span class="eyebrow">工具轨迹</span><h2>模型每一步读了什么</h2></div><span class="revision">{{ review.tool_trace|length }} 步 · {{ review.stop_reason }}</span></div>
+        <div class="tablewrap">
+          <table class="review-table trace">
+            <thead><tr><th>步</th><th>工具</th><th>返回摘要</th><th>错误</th></tr></thead>
+            <tbody>
+              {% for step in review.tool_trace %}
+                <tr><td>{{ step.step }}</td><td><code>{{ step.tool }}</code></td><td>{{ step.summary }}</td><td class="bad">{{ step.error or '' }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="pad review-card memo-card">
+        <div class="section-head"><div><span class="eyebrow">生成</span><h2>交房处置备忘录</h2></div><span class="revision">revision {{ revision }}</span></div>
+        <form method="post" action="/app/reviews/{{ rec.id }}/memo">
+          <input type="hidden" name="expected_revision" value="{{ revision }}">
+          <label class="field"><span>标题</span><input name="memo_title" value="{{ memo.title }}" maxlength="160" required></label>
+          <label class="field"><span>正文（可编辑）</span><textarea name="memo_body" rows="16" maxlength="6000" required>{{ memo.body }}</textarea></label>
+          <div class="actionline">
+            <button class="btn" type="submit">保存备忘录</button>
+            <a class="btn ghost" href="/app/reviews/{{ rec.id }}.md">导出 Markdown</a>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <aside class="side review-side">
+      <span class="eyebrow">今日判断</span>
+      <div class="metrics vertical">
+        {% for item in review.metrics or [] %}<div class="metric {{ item.tone }}"><span>{{ item.label }}</span><b>{{ item.value }}</b></div>{% endfor %}
+      </div>
+      <div class="side-block">
+        <span class="eyebrow">发送范围</span>
+        <p class="fine">{{ review.sent_scope.fields }}</p>
+        <p class="fine">不发：{{ review.sent_scope.excluded }}</p>
+      </div>
+      <div class="side-block">
+        <span class="eyebrow">复核边界</span>
+        <p class="fine">只依据本机今日客房台账和领域层校验结果；不验证实际房间、客人到店、照片或清洁质量。保存备忘录不会改变交房状态。</p>
+      </div>
+      <a class="side-link" href="/app/records">全部交房记录 →</a>
+    </aside>
+  </div>
+</main>
+{% endblock %}

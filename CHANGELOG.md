@@ -1,5 +1,16 @@
 # 变更记录
 
+## 0.1.6 · 2026-12-02
+
+- 新增四项 AI 交房复核：规划（最多 5 步只读工具）、风险判断（领域层强制下限）、业务解释（先插入领域事实）、可编辑交房处置备忘录（保存走 revision，409 保留输入，支持 Markdown）。
+- 新增 `day_context`、`blocked_rooms`、`room_context`、`handover_basis`、`finish` 五个工具；`room_context` 只接受今日台账里的 `room_id`，拒绝文件路径、SQL、URL、未登记房间和多余参数。
+- 新增复核前发送范围确认页，只发送房态、入住时间、必要项进度和阻塞；不发送客人联系方式、备注原文、照片、Key 或设置文件。
+- 新增 `/app/sessions/{id}/review`、`POST /app/sessions/{id}/review`、`/app/reviews/{id}`、`POST /app/reviews/{id}/memo`、`/app/reviews/{id}.md`；旧页面保存 409 后回填当前 revision，可直接再次保存。
+- 新增 `tests/test_review.py` 4 条复核测试，总计 36 条；新增 7 张同提交 Edge 截图（今日客房、确认、复核、保存、409、恢复、手机 390），全部无横向溢出。
+- 新增两条确定性工具分支证据：有问题样例 5 步（`day_context → blocked_rooms → room_context → handover_basis → finish`），全部已交房 2 步（`day_context → finish`）。
+- 本地 36/36、ruff、mypy 21 源文件、`uv lock --check`、`uv sync --locked`、Alembic upgrade head 通过；版本同步 `pyproject.toml`、`uv.lock`、`PRODUCT` 和页脚。
+- 边界：真实模型 Key、真实门店用户、现场房间状态、客人到店、照片和清洁质量未验证；UI 使用本地 OpenAI 兼容测试桩；不自动交房。
+
 ## 0.1.5 · 2026-12-01
 
 - 包级 mypy 加入 dev 依赖与 CI：`uv run mypy room_turn`，20 个源文件 0 问题；修复 `PRODUCT` 收窄、状态字典推断、旧 CSV 字段和上传文件联合类型等 9 个类型错误。

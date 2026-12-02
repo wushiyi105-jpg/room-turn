@@ -1,0 +1,60 @@
+{
+  "version": "v0.1.6",
+  "generated_at": "2026-12-02T00:48:51.556770+00:00",
+  "decision_source": "local deterministic decision class; not a language model",
+  "cases": [
+    {
+      "name": "有返工/待检查/重复签到",
+      "record_id": "branch-problem",
+      "counts": {
+        "rooms": 5,
+        "due_soon": 2,
+        "ready": 1,
+        "rework": 1,
+        "handed": 0,
+        "blocked": 4,
+        "duplicate_open": 1,
+        "early_pending": 1
+      },
+      "severity": "high",
+      "severity_label": "高风险",
+      "tools": [
+        "day_context",
+        "blocked_rooms",
+        "room_context",
+        "handover_basis",
+        "finish"
+      ],
+      "stop_reason": "finished",
+      "tool_step_count": 5,
+      "memo_has_pending": true,
+      "memo_excerpt": "今天 5 间客房，4 间有阻塞，1 间可交房，0 间已交房。\n102 先复验，105 先核对重复签到。\n\n待处理：今天仍有 4 间房不能交（103、102、105、104）；先完成必要项、验收或重复签到核对，未处理前不要交房。\n\n复核边界：只依据本机今日客房台账和领域层校验结果，不验证实际房间状态、客人是否到店、现场照片或清洁质量。",
+      "markdown_bytes": 1905
+    },
+    {
+      "name": "全部已交房",
+      "record_id": "branch-clean",
+      "counts": {
+        "rooms": 5,
+        "due_soon": 0,
+        "ready": 0,
+        "rework": 0,
+        "handed": 5,
+        "blocked": 0,
+        "duplicate_open": 0,
+        "early_pending": 0
+      },
+      "severity": "none",
+      "severity_label": "无风险",
+      "tools": [
+        "day_context",
+        "finish"
+      ],
+      "stop_reason": "finished",
+      "tool_step_count": 2,
+      "memo_has_pending": false,
+      "memo_excerpt": "今天所有房间已交房，没有阻塞；保留记录，等待下一班次。\n\n复核边界：只依据本机今日客房台账和领域层校验结果，不验证实际房间状态、客人是否到店、现场照片或清洁质量。",
+      "markdown_bytes": 1107
+    }
+  ]
+}

@@ -13,6 +13,7 @@
       <div class="hero-facts"><span>计算时间 {{ report.as_of_label }}</span><span>revision {{ revision }}</span><span>{{ report.room_count }} 间客房</span></div>
     </div>
     <div class="session-actions">
+      <a class="btn" href="/app/sessions/{{ rec.id }}/review">AI 复核今日交房</a>
       <a class="btn" href="/app/sessions/{{ rec.id }}/handover">打印交房单</a>
       <a class="btn ghost" href="/app/sessions/{{ rec.id }}/handover.csv">导出 CSV</a>
       <a class="btn ghost" href="/app/sessions/{{ rec.id }}/handover.md">导出 Markdown</a>

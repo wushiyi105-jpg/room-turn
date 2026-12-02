@@ -1,4 +1,20 @@
-# UI 证据 · v0.1.3 / v0.1.5
+# UI 证据 · v0.1.3 / v0.1.5 / v0.1.6
+
+## v0.1.6 AI 交房复核
+
+7 张截图由 Playwright 驱动 Microsoft Edge，在本机 uvicorn + `scripts/local_openai_stub.py` + 独立 DB/设置文件上实跑；这是 OpenAI 兼容测试桩，不是真实语言模型。脚本 `scripts/capture_review_v016.py` 可复跑，原始指标在 `assets/evidence/room-turn-v0.1.6-review-ui.json`，导出 Markdown 在 `assets/evidence/room-turn-v0.1.6-review.md`。
+
+| 文件 | 视口 | 页面与结果 |
+| --- | ---: | --- |
+| `room-turn-v0.1.6-session-1280.png` | 1280 | 今日客房，右上角出现「AI 复核今日交房」入口 |
+| `room-turn-v0.1.6-review-consent-1280.png` | 1280 | 复核前确认：会发送 / 不会发送、模型 Key 不进请求、边界 |
+| `room-turn-v0.1.6-review-1280.png` | 1280 | 高风险判断、2 项待核实、4 条引用、5 步工具轨迹、备忘录 |
+| `room-turn-v0.1.6-review-saved-1280.png` | 1280 | 保存后提示，正文保留人工追加内容 |
+| `room-turn-v0.1.6-review-conflict-409-1280.png` | 1280 | 旧页面保存 409，保留「旧页面这次编辑不能丢」，回填 revision 2 |
+| `room-turn-v0.1.6-review-recovered-1280.png` | 1280 | 用 revision 2 再次保存成功 |
+| `room-turn-v0.1.6-review-390.png` | 390 | 手机单列，工具轨迹卡片化，摘要换行，指标与边界可见 |
+
+JSON 检查全部为 true：`risk_high`、`has_judgment`、`has_explanation`、`has_tool_trace`、`has_blocked_rooms`、`has_room_context`、`has_handover_basis`、`has_memo`、`pending_notice`、`tool_step_count=5`、`conflict_http_status=409`、`conflict_preserved_input`、`conflict_current_revision=2`、`recovered_saved_banner`、`mobile_pending_notice`、`review_md_status=200`、`review_md_has_body`、`review_md_has_source`。7 张截图 `doc_scroll_width` 与 `body_scroll_width` 均等于视口宽，1280 与 390 均无横向溢出。
 
 ## v0.1.5 设置页保存与刷新
 
