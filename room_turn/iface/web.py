@@ -14,12 +14,14 @@ from fastapi import FastAPI, Form, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
 from room_turn.adapters.db import RevisionConflict, init_db, store
 from room_turn.adapters.model_api import OpenAICompatibleClient
+from room_turn.app import review_task
 from room_turn.app.assistant import generate_draft
-from room_turn.app.review import ReviewError, review_markdown, run_review
+from room_turn.app.review import ReviewError, review_markdown
 from room_turn.app.service import (
     apply_action,
     create_from_csv,
@@ -308,6 +310,39 @@ def session_page(request: Request, record_id: str):
     ))
 
 
+def _session_token(record: dict[str, Any]) -> str:
+    return str(int((record.get("fields") or {}).get("revision", 1)))
+
+
+def _drive_task(state: dict[str, Any], record: dict[str, Any], config: dict[str, str]) -> dict[str, Any]:
+    def save(st: dict[str, Any], expected: int) -> None:
+        review_task.save_task(st, expected)
+
+    state = review_task.drive(state, record, build_model_client(config), config, save)
+    expected = int(state["version"])
+    state["version"] = expected + 1
+    review_task.save_task(state, expected)
+    return state
+
+
+def _save_completed_review(state: dict[str, Any]) -> str:
+    if state.get("review_id"):
+        return str(state["review_id"])
+    review = dict(state.get("result") or {})
+    review["revision"] = 1
+    review_id = uuid4().hex[:12]
+    store.save(
+        "room-turn-review", "reviewed", review,
+        {"status": "reviewed", "summary": review["summary"], "severity_label": review["severity_label"]},
+        review_id,
+    )
+    expected = int(state["version"])
+    state["version"] = expected + 1
+    state["review_id"] = review_id
+    review_task.save_task(state, expected)
+    return review_id
+
+
 @app.get("/app/sessions/{record_id}/review", response_class=HTMLResponse)
 def review_consent(request: Request, record_id: str):
     record = _load_session(record_id)
@@ -316,7 +351,7 @@ def review_consent(request: Request, record_id: str):
     revision = int((record.get("fields") or {}).get("revision", 1))
     return TEMPLATES.TemplateResponse(
         request, "review_consent.html",
-        {"rec": record, "revision": revision, "error": request.query_params.get("error", "")},
+        {"rec": record, "revision": revision, "ai": settings_store.ai_view(), "error": request.query_params.get("error", "")},
     )
 
 
@@ -330,7 +365,7 @@ async def review_start(request: Request, record_id: str):
     if str(form.get("confirm_send") or "") not in {"yes", "on", "1"}:
         return TEMPLATES.TemplateResponse(
             request, "review_consent.html",
-            {"rec": record, "revision": revision, "error": "请先勾选发送范围确认，再开始 AI 复核。"},
+            {"rec": record, "revision": revision, "ai": settings_store.ai_view(), "error": "请先勾选发送范围确认，再开始 AI 复核。"},
             status_code=400,
         )
     try:
@@ -338,7 +373,7 @@ async def review_start(request: Request, record_id: str):
     except ValueError:
         return TEMPLATES.TemplateResponse(
             request, "review_consent.html",
-            {"rec": record, "revision": revision, "error": "页面 revision 无效，请刷新后重试。"},
+            {"rec": record, "revision": revision, "ai": settings_store.ai_view(), "error": "页面 revision 无效，请刷新后重试。"},
             status_code=400,
         )
     if expected != revision:
@@ -352,32 +387,94 @@ async def review_start(request: Request, record_id: str):
     except SettingsError as exc:
         return TEMPLATES.TemplateResponse(
             request, "review_consent.html",
-            {"rec": record, "revision": revision, "error": str(exc)},
+            {"rec": record, "revision": revision, "ai": settings_store.ai_view(), "error": str(exc)},
             status_code=400,
         )
     if config is None:
         return TEMPLATES.TemplateResponse(
             request, "review_consent.html",
-            {"rec": record, "revision": revision, "error": "尚未保存完整的 Base URL、模型名和 Key；先到模型设置完成配置。"},
+            {"rec": record, "revision": revision, "ai": settings_store.ai_view(), "error": "尚未保存完整的 Base URL、模型名和 Key；先到模型设置完成配置。"},
             status_code=400,
         )
     try:
-        review = run_review(record, build_model_client(config), config["model"])
+        token = _session_token(record)
+        state = review_task.new_task(record, config, f"review:{record_id}:{token}", token)
+        state, _created = review_task.create_task(state)
+        if state["status"] == "done":
+            return RedirectResponse(f"/app/reviews/{_save_completed_review(state)}", status_code=303)
+        state = await run_in_threadpool(_drive_task, state, record, config)
+        if state["status"] != "done":
+            return RedirectResponse(f"/app/review-tasks/{state['task_id']}", status_code=303)
+        return RedirectResponse(f"/app/reviews/{_save_completed_review(state)}", status_code=303)
     except (ModelError, ReviewError, SettingsError) as exc:
         message = exc.message if isinstance(exc, ModelError) else str(exc)
         return TEMPLATES.TemplateResponse(
             request, "review_consent.html",
-            {"rec": record, "revision": revision, "error": message},
+            {"rec": record, "revision": revision, "ai": settings_store.ai_view(), "error": message},
             status_code=400,
         )
-    review_id = uuid4().hex[:12]
-    review["revision"] = 1
-    store.save(
-        "room-turn-review", "reviewed", review,
-        {"status": "reviewed", "summary": review["summary"], "severity_label": review["severity_label"]},
-        review_id,
-    )
-    return RedirectResponse(f"/app/reviews/{review_id}", status_code=303)
+
+
+@app.get("/app/review-tasks/{task_id}", response_class=HTMLResponse)
+def review_task_page(request: Request, task_id: str):
+    state = review_task.get_task(task_id)
+    if state is None:
+        return _not_found(request)
+    return TEMPLATES.TemplateResponse(request, "review_task.html", {"task": state})
+
+
+@app.post("/app/review-tasks/{task_id}/advance")
+def review_task_advance(task_id: str):
+    state = review_task.get_task(task_id)
+    if state is None:
+        return RedirectResponse("/app/sessions", status_code=303)
+    record = _load_session(str(state["run_id"]))
+    config = settings_store.ai_config()
+    if record is None or config is None:
+        return RedirectResponse(f"/app/review-tasks/{task_id}", status_code=303)
+    if state["status"] == "done":
+        return RedirectResponse(f"/app/reviews/{_save_completed_review(state)}", status_code=303)
+    try:
+        state = _drive_task(state, record, config)
+    except review_task.TaskConflict:
+        state = review_task.get_task(task_id) or state
+    if state["status"] == "done":
+        return RedirectResponse(f"/app/reviews/{_save_completed_review(state)}", status_code=303)
+    return RedirectResponse(f"/app/review-tasks/{task_id}", status_code=303)
+
+
+@app.post("/app/review-tasks/{task_id}/cancel")
+def review_task_cancel(task_id: str):
+    state = review_task.get_task(task_id)
+    if state is not None and state["status"] in ("running", "paused", "failed"):
+        try:
+            review_task.cancel_task(state, int(state["version"]))
+        except review_task.TaskConflict:
+            pass
+    return RedirectResponse(f"/app/review-tasks/{task_id}", status_code=303)
+
+
+@app.post("/app/review-tasks/{task_id}/reconfirm")
+def review_task_reconfirm(task_id: str):
+    state = review_task.get_task(task_id)
+    if state is None:
+        return RedirectResponse("/app/sessions", status_code=303)
+    config = settings_store.ai_config()
+    if config is None:
+        return RedirectResponse(f"/app/review-tasks/{task_id}", status_code=303)
+    state["status"] = "running"
+    state["config_fingerprint"] = review_task.config_fingerprint(config)
+    state["destination"] = review_task.destination_label(config)
+    state["model_label"] = config["model"]
+    state["deadline_at"] = (datetime.now(timezone.utc) + review_task.TASK_TTL).isoformat()
+    state["last_error"] = ""
+    review_task.save_task(state, int(state["version"]))
+    return RedirectResponse(f"/app/review-tasks/{task_id}", status_code=303)
+
+
+@app.post("/app/review-tasks/{task_id}/resume")
+def review_task_resume(task_id: str):
+    return review_task_advance(task_id)
 
 
 @app.get("/app/reviews/{review_id}.md", response_class=PlainTextResponse)
@@ -726,3 +823,5 @@ def delete_ai_key():
 @app.get("/help", response_class=HTMLResponse)
 def help_page(request: Request):
     return TEMPLATES.TemplateResponse(request, "help.html", {})
+
+

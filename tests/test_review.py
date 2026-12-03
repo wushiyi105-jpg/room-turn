@@ -80,6 +80,9 @@ class FakeSettings:
     def ai_config(self) -> dict[str, str]:
         return {"base_url": "http://stub/v1", "model": "stub-model", "api_key": "sk-test"}
 
+    def ai_view(self) -> dict[str, Any]:
+        return {"base_url": "http://stub/v1", "model": "stub-model", "configured": True, "verified": True}
+
 
 class MemoryStore:
     def __init__(self) -> None:
