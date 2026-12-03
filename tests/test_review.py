@@ -45,7 +45,10 @@ class FakeClient:
         }
 
     def explain_trace(
-        self, context: dict[str, Any], history: list[dict[str, Any]], judgment: dict[str, Any],
+        self,
+        context: dict[str, Any],
+        history: list[dict[str, Any]],
+        judgment: dict[str, Any],
     ) -> dict[str, Any]:
         return {
             "summary": "先处理 102 返工和 105 重复签到，再按入住时间交房。",
@@ -55,8 +58,11 @@ class FakeClient:
         }
 
     def generate_memo(
-        self, context: dict[str, Any], history: list[dict[str, Any]],
-        judgment: dict[str, Any], explanation: dict[str, Any],
+        self,
+        context: dict[str, Any],
+        history: list[dict[str, Any]],
+        judgment: dict[str, Any],
+        explanation: dict[str, Any],
     ) -> dict[str, Any]:
         counts = context["counts"]
         return {
@@ -90,9 +96,13 @@ class MemoryStore:
 
     def save(self, kind: str, status: str, fields: dict[str, Any], result: dict[str, Any], record_id: str) -> str:
         self.rows[record_id] = {
-            "id": record_id, "kind": kind, "status": status,
-            "fields": copy.deepcopy(fields), "result": copy.deepcopy(result),
-            "created_at": "2026-12-02T00:00:00+00:00", "updated_at": "2026-12-02T00:00:00+00:00",
+            "id": record_id,
+            "kind": kind,
+            "status": status,
+            "fields": copy.deepcopy(fields),
+            "result": copy.deepcopy(result),
+            "created_at": "2026-12-02T00:00:00+00:00",
+            "updated_at": "2026-12-02T00:00:00+00:00",
         }
         return record_id
 
@@ -100,8 +110,9 @@ class MemoryStore:
         row = self.rows.get(record_id)
         return copy.deepcopy(row) if row else None
 
-    def update(self, record_id: str, expected_revision: int, status: str,
-               fields: dict[str, Any], result: dict[str, Any]) -> int:
+    def update(
+        self, record_id: str, expected_revision: int, status: str, fields: dict[str, Any], result: dict[str, Any]
+    ) -> int:
         row = self.rows.get(record_id)
         if row is None:
             raise KeyError(record_id)
@@ -130,10 +141,16 @@ def _record(clean: bool = False) -> dict[str, Any]:
             for item in room["items"]:
                 item["result"] = "pass"
                 item["checked_at"] = state["as_of"]
-            room["inspections"] = [{
-                "id": f"INSP-CLEAN-{index}", "at": state["as_of"], "by": "本机主管",
-                "result": "pass", "note": "", "photo": "",
-            }]
+            room["inspections"] = [
+                {
+                    "id": f"INSP-CLEAN-{index}",
+                    "at": state["as_of"],
+                    "by": "本机主管",
+                    "result": "pass",
+                    "note": "",
+                    "photo": "",
+                }
+            ]
     return {"id": "rec-test", "fields": {"revision": 1, "state": state}}
 
 
@@ -158,7 +175,11 @@ def test_run_review_high_risk_and_export():
     review = run_review(_record(), FakeClient(), "stub-model")
     assert review["judgment"]["severity"] == "high"
     assert [item["tool"] for item in review["tool_trace"]] == [
-        "day_context", "blocked_rooms", "room_context", "handover_basis", "finish",
+        "day_context",
+        "blocked_rooms",
+        "room_context",
+        "handover_basis",
+        "finish",
     ]
     assert review["stop_reason"] == "finished"
     assert review["metrics"][0]["label"] == "今日客房"
@@ -245,3 +266,61 @@ def test_review_web_consent_save_conflict_and_markdown(monkeypatch):
     assert exported.status_code == 200
     assert "旧页面这次编辑不能丢。" in exported.text
     assert "## 工具轨迹" in exported.text
+
+
+class FeedbackClient(FakeClient):
+    """同一条班次里按上一步工具的真实返回值改选动作。"""
+
+    def plan_trace(self, context, history):
+        last = history[-1]
+        if last["tool"] == "day_context":
+            return {"action": "blocked_rooms", "args": {}, "reason": "先读阻塞房间"}
+        if last["tool"] == "blocked_rooms":
+            if last.get("error"):
+                return {"action": "finish", "args": {}, "reason": "阻塞清单读取失败，停止并请人工确认"}
+            ids = last.get("result", {}).get("priority_room_ids") or []
+            if ids:
+                return {"action": "room_context", "args": {"room_id": ids[0]}, "reason": "读到阻塞，核对第一间"}
+            return {"action": "finish", "args": {}, "reason": "工具返回无阻塞，结束"}
+        return {"action": "finish", "args": {}, "reason": "资料足够"}
+
+
+def test_same_planner_branches_on_controlled_tool_result(monkeypatch):
+    import room_turn.app.review as review_mod
+
+    record = _record()
+    real = review_mod.execute_tool
+    mode = {"value": "dirty"}
+
+    def controlled(name, args, context):
+        if name == "blocked_rooms":
+            if mode["value"] == "error":
+                raise review_mod.ReviewError("阻塞清单暂时不可读")
+            if mode["value"] == "clean":
+                return {
+                    "blocked": [],
+                    "count": 0,
+                    "priority_room_ids": [],
+                    "summary": "今天没有阻塞房间。",
+                    "limits": "",
+                }
+        return real(name, args, context)
+
+    monkeypatch.setattr(review_mod, "execute_tool", controlled)
+    model = FeedbackClient()
+
+    dirty = run_review(record, model, "fake")
+    assert dirty["tool_trace"][1]["tool"] == "blocked_rooms"
+    assert dirty["tool_trace"][2]["tool"] == "room_context"
+    assert dirty["tool_trace"][2]["args"]["room_id"] == dirty["tool_trace"][1]["result"]["priority_room_ids"][0]
+
+    mode["value"] = "clean"
+    clean = run_review(record, model, "fake")
+    assert clean["tool_trace"][1]["result"]["count"] == 0
+    assert clean["tool_trace"][2]["tool"] == "finish"
+
+    mode["value"] = "error"
+    failed = run_review(record, model, "fake")
+    assert "不可读" in failed["tool_trace"][1]["error"]
+    assert failed["tool_trace"][2]["tool"] == "finish"
+    assert "读取失败" in failed["tool_trace"][2]["summary"]
