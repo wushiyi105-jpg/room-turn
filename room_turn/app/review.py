@@ -3,11 +3,12 @@
 模型只读应用层整理过的今日客房摘要、阻塞房间和单房状态。房态、必要项、
 验收和重复签到结论由领域层计算；工具不接受任意文件路径、SQL 或未登记房间。
 """
+
 from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -25,9 +26,22 @@ ALLOWED_TOOLS = {
     "finish": "资料足够时结束规划；无参数。",
 }
 ROOM_FIELDS = {
-    "status", "status_label", "blockers", "remaining", "minutes", "passed", "required_count",
-    "rework_count", "early_checkin", "duplicate_checkin", "duplicate_open", "checkin_label",
-    "handed_by", "handed_at", "inspection_count", "can_handover",
+    "status",
+    "status_label",
+    "blockers",
+    "remaining",
+    "minutes",
+    "passed",
+    "required_count",
+    "rework_count",
+    "early_checkin",
+    "duplicate_checkin",
+    "duplicate_open",
+    "checkin_label",
+    "handed_by",
+    "handed_at",
+    "inspection_count",
+    "can_handover",
 }
 
 
@@ -88,32 +102,34 @@ def _label_list(value: Any) -> list[str]:
 def _room_rows(report: dict[str, Any]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for room in report.get("rooms", []):
-        rows.append({
-            "room_id": _text(room.get("id"), 40),
-            "room": _text(room.get("room"), 20),
-            "name": _text(room.get("name"), 80),
-            "floor": _text(room.get("floor"), 20),
-            "status": _text(room.get("status"), 20),
-            "status_label": _text(room.get("status_label"), 40),
-            "checkin_at": _text(room.get("checkin_at"), 40),
-            "checkin_label": _text(room.get("checkin_label"), 20),
-            "minutes": int(room.get("minutes") or 0),
-            "remaining": _text(room.get("remaining"), 40),
-            "passed": int(room.get("passed") or 0),
-            "required_count": int(room.get("required_count") or 0),
-            "failed": _label_list(room.get("failed")),
-            "pending": _label_list(room.get("pending")),
-            "blockers": _label_list(room.get("blockers")),
-            "can_handover": bool(room.get("can_handover")),
-            "rework_count": int(room.get("rework_count") or 0),
-            "early_checkin": bool(room.get("early_checkin")),
-            "duplicate_checkin": bool(room.get("duplicate_checkin")),
-            "duplicate_open": bool(room.get("duplicate_open")),
-            "handed_by": _text(room.get("handed_by"), 40),
-            "handed_at": _text(room.get("handed_at"), 40),
-            "inspection_count": int(room.get("inspection_count") or 0),
-            "last_inspection_result": _text((room.get("last_inspection") or {}).get("result"), 20),
-        })
+        rows.append(
+            {
+                "room_id": _text(room.get("id"), 40),
+                "room": _text(room.get("room"), 20),
+                "name": _text(room.get("name"), 80),
+                "floor": _text(room.get("floor"), 20),
+                "status": _text(room.get("status"), 20),
+                "status_label": _text(room.get("status_label"), 40),
+                "checkin_at": _text(room.get("checkin_at"), 40),
+                "checkin_label": _text(room.get("checkin_label"), 20),
+                "minutes": int(room.get("minutes") or 0),
+                "remaining": _text(room.get("remaining"), 40),
+                "passed": int(room.get("passed") or 0),
+                "required_count": int(room.get("required_count") or 0),
+                "failed": _label_list(room.get("failed")),
+                "pending": _label_list(room.get("pending")),
+                "blockers": _label_list(room.get("blockers")),
+                "can_handover": bool(room.get("can_handover")),
+                "rework_count": int(room.get("rework_count") or 0),
+                "early_checkin": bool(room.get("early_checkin")),
+                "duplicate_checkin": bool(room.get("duplicate_checkin")),
+                "duplicate_open": bool(room.get("duplicate_open")),
+                "handed_by": _text(room.get("handed_by"), 40),
+                "handed_at": _text(room.get("handed_at"), 40),
+                "inspection_count": int(room.get("inspection_count") or 0),
+                "last_inspection_result": _text((room.get("last_inspection") or {}).get("result"), 20),
+            }
+        )
     return rows
 
 
@@ -134,9 +150,7 @@ def build_context(record: dict[str, Any]) -> dict[str, Any]:
         "handed": int(report.get("handed") or 0),
         "blocked": sum(1 for room in rooms if room["blockers"]),
         "duplicate_open": int(report.get("duplicate_open") or 0),
-        "early_pending": sum(
-            1 for room in rooms if room["early_checkin"] and room["status"] != "handed"
-        ),
+        "early_pending": sum(1 for room in rooms if room["early_checkin"] and room["status"] != "handed"),
     }
     metrics = [
         {
@@ -183,7 +197,8 @@ def _tool_day_context(context: dict[str, Any]) -> dict[str, Any]:
         "counts": counts,
         "blocked_room_ids": [room["room_id"] for room in context["rooms"] if room["blockers"]],
         "due_soon_room_ids": [
-            room["room_id"] for room in context["rooms"]
+            room["room_id"]
+            for room in context["rooms"]
             if room["minutes"] >= 0 and room["minutes"] <= 120 and room["status"] != "handed"
         ],
         "quick_summary": (
@@ -205,7 +220,8 @@ def _tool_blocked_rooms(context: dict[str, Any]) -> dict[str, Any]:
             f"{len(priority)} 间房有阻塞；优先处理 "
             + "、".join(room["room"] for room in priority[:3])
             + (f" 等 {len(priority)} 间" if len(priority) > 3 else "")
-            if priority else "今天没有阻塞房间。"
+            if priority
+            else "今天没有阻塞房间。"
         ),
         "limits": LIMITS,
     }
@@ -256,9 +272,11 @@ def _tool_handover_basis(context: dict[str, Any]) -> dict[str, Any]:
         actions.append("今天所有房间已交房，保留记录并等待下一班次。")
     if not actions:
         actions.append("没有阻塞或待交房房间；先核对台账和现场状态。")
-    all_safe = bool(context["rooms"]) and all(
-        room["status"] == "handed" or room["can_handover"] for room in context["rooms"]
-    ) and not blocked
+    all_safe = (
+        bool(context["rooms"])
+        and all(room["status"] == "handed" or room["can_handover"] for room in context["rooms"])
+        and not blocked
+    )
     return {
         "counts": counts,
         "blocked": blocked,
@@ -270,8 +288,8 @@ def _tool_handover_basis(context: dict[str, Any]) -> dict[str, Any]:
         "limits": LIMITS,
         "summary": (
             f"{len(blocked)} 间有阻塞，{len(ready)} 间可交房；按入住时间优先处理。"
-            if blocked else
-            f"没有阻塞；{len(ready)} 间可交房，按入住时间安排交付。"
+            if blocked
+            else f"没有阻塞；{len(ready)} 间可交房，按入住时间安排交付。"
         ),
     }
 
@@ -305,7 +323,9 @@ def _as_text(value: Any) -> str:
 
 
 def _resolve_source(
-    context: dict[str, Any], history: list[dict[str, Any]], source: str,
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
+    source: str,
 ) -> tuple[str, str] | None:
     source = source.strip()
     if source == "summary":
@@ -338,7 +358,9 @@ def _resolve_source(
 
 
 def _normalize_citations(
-    context: dict[str, Any], history: list[dict[str, Any]], raw: list[Citation],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
+    raw: list[Citation],
 ) -> tuple[list[dict[str, str]], list[str]]:
     citations: list[dict[str, str]] = []
     dropped: list[str] = []
@@ -361,7 +383,9 @@ SEVERITY_RANK = {"none": 0, "low": 1, "medium": 2, "high": 3}
 
 
 def _parse_judgment(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         judgment = Judgment.model_validate(payload)
@@ -375,9 +399,7 @@ def _parse_judgment(
     severity: str = judgment.severity
     if SEVERITY_RANK[severity] < SEVERITY_RANK[floor]:
         severity = floor
-    uncertainties = [str(item)[:400] for item in judgment.uncertainties] + [
-        f"来源未定位：{item}" for item in dropped
-    ]
+    uncertainties = [str(item)[:400] for item in judgment.uncertainties] + [f"来源未定位：{item}" for item in dropped]
     if counts["blocked"]:
         note = f"本次仍有 {counts['blocked']} 间房有阻塞，不能直接交房"
         if not any("阻塞" in item or "不能直接交房" in item for item in uncertainties):
@@ -394,7 +416,9 @@ def _parse_judgment(
 
 
 def _parse_explanation(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         explanation = Explanation.model_validate(payload)
@@ -423,7 +447,9 @@ def _parse_explanation(
 
 
 def _parse_memo(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         memo = Memo.model_validate(payload)
@@ -443,14 +469,14 @@ def _parse_memo(
             "未处理前不要交房。"
         )
         if pending_notice not in body:
-            body = (body[:MAX_TEXT - len(pending_notice) - 2].rstrip() + "\n\n" + pending_notice).strip()
+            body = (body[: MAX_TEXT - len(pending_notice) - 2].rstrip() + "\n\n" + pending_notice).strip()
     elif counts["due_soon"]:
         pending_notice = f"待核实：今天有 {counts['due_soon']} 间房临近入住，交房前确认现场状态和前台安排。"
         if pending_notice not in body:
-            body = (body[:MAX_TEXT - len(pending_notice) - 2].rstrip() + "\n\n" + pending_notice).strip()
+            body = (body[: MAX_TEXT - len(pending_notice) - 2].rstrip() + "\n\n" + pending_notice).strip()
     boundary = f"复核边界：{LIMITS}"
     if boundary not in body:
-        body = (body[:MAX_TEXT - len(boundary) - 2].rstrip() + "\n\n" + boundary).strip()
+        body = (body[: MAX_TEXT - len(boundary) - 2].rstrip() + "\n\n" + boundary).strip()
     return {
         "title": memo.title,
         "body": body,
@@ -463,14 +489,21 @@ def _parse_memo(
 
 
 def run_review(
-    record: dict[str, Any], client: ModelClient, model_label: str = "",
+    record: dict[str, Any], client: ModelClient, model_label: str = "", tool_executor: Callable[..., Any] | None = None
 ) -> dict[str, Any]:
+    tool_call = tool_executor or execute_tool
+
     context = build_context(record)
-    first = execute_tool("day_context", {}, context)
-    history: list[dict[str, Any]] = [{
-        "step": 1, "tool": "day_context", "args": {},
-        "summary": first["quick_summary"], "result": first,
-    }]
+    first = tool_call("day_context", {}, context)
+    history: list[dict[str, Any]] = [
+        {
+            "step": 1,
+            "tool": "day_context",
+            "args": {},
+            "summary": first["quick_summary"],
+            "result": first,
+        }
+    ]
     stop_reason = "max_steps"
     for step_no in range(2, MAX_STEPS + 1):
         try:
@@ -483,10 +516,15 @@ def run_review(
             break
         if decision.action == "finish":
             stop_reason = "finished"
-            history.append({
-                "step": step_no, "tool": "finish", "args": {},
-                "summary": decision.reason or "模型判断资料已足够，结束规划", "result": {},
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": "finish",
+                    "args": {},
+                    "summary": decision.reason or "模型判断资料已足够，结束规划",
+                    "result": {},
+                }
+            )
             break
         key = (decision.action, json.dumps(decision.args, ensure_ascii=False, sort_keys=True))
         if any(
@@ -495,30 +533,47 @@ def run_review(
             for item in history
         ):
             stop_reason = "duplicate_action"
-            history.append({
-                "step": step_no, "tool": decision.action, "args": decision.args,
-                "error": "重复调用同一工具和参数，已停止", "summary": "重复动作，已停止",
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": decision.action,
+                    "args": decision.args,
+                    "error": "重复调用同一工具和参数，已停止",
+                    "summary": "重复动作，已停止",
+                }
+            )
             break
         try:
-            tool_result = execute_tool(decision.action, decision.args, context)
+            tool_result = tool_call(decision.action, decision.args, context)
         except ReviewError as exc:
             stop_reason = "tool_error"
-            history.append({
-                "step": step_no, "tool": decision.action, "args": decision.args,
-                "error": str(exc), "summary": f"工具失败：{exc}",
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": decision.action,
+                    "args": decision.args,
+                    "error": str(exc),
+                    "summary": f"工具失败：{exc}",
+                }
+            )
             continue
-        history.append({
-            "step": step_no, "tool": decision.action, "args": decision.args,
-            "summary": str(tool_result.get("summary") or "工具返回结果"),
-            "result": tool_result,
-        })
+        history.append(
+            {
+                "step": step_no,
+                "tool": decision.action,
+                "args": decision.args,
+                "summary": str(tool_result.get("summary") or "工具返回结果"),
+                "result": tool_result,
+            }
+        )
     judgment = _parse_judgment(client.judge_trace(context, history), context, history)
     explanation = _parse_explanation(client.explain_trace(context, history, judgment), context, history)
     memo = _parse_memo(client.generate_memo(context, history, judgment, explanation), context, history)
     severity_label = {
-        "none": "无风险", "low": "低风险", "medium": "中风险", "high": "高风险",
+        "none": "无风险",
+        "low": "低风险",
+        "medium": "中风险",
+        "high": "高风险",
     }.get(judgment["severity"], judgment["severity"])
     return {
         "mode": "room-review",
@@ -587,6 +642,15 @@ def review_markdown(review: dict[str, Any]) -> str:
 
 
 __all__ = [
-    "ALLOWED_TOOLS", "Citation", "Explanation", "Judgment", "Memo", "PlanDecision",
-    "ReviewError", "build_context", "execute_tool", "review_markdown", "run_review",
+    "ALLOWED_TOOLS",
+    "Citation",
+    "Explanation",
+    "Judgment",
+    "Memo",
+    "PlanDecision",
+    "ReviewError",
+    "build_context",
+    "execute_tool",
+    "review_markdown",
+    "run_review",
 ]

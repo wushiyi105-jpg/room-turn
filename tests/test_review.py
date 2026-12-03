@@ -13,6 +13,11 @@ from room_turn.domain.handover import build_report, seed_state
 from room_turn.iface.web import app
 
 
+def _fp() -> str:
+    from room_turn.iface import web
+    return web.review_task.config_fingerprint(web.settings_store.ai_config() or {})
+
+
 class FakeClient:
     def plan_trace(self, context: dict[str, Any], history: list[dict[str, Any]]) -> dict[str, Any]:
         if context["counts"]["blocked"]:
@@ -221,7 +226,7 @@ def test_review_web_consent_save_conflict_and_markdown(monkeypatch):
 
     started = client.post(
         "/app/sessions/src1/review",
-        data={"confirm_send": "yes", "base_revision": "1"},
+        data={"confirm_send": "yes", "config_fingerprint": _fp(), "base_revision": "1"},
         follow_redirects=False,
     )
     assert started.status_code == 303

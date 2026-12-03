@@ -47,6 +47,9 @@ PHOTOS_DIR = ROOT / "data" / "photos"
 SLUG = PRODUCT.get("slug") or "room-turn"
 settings_store = SettingsStore(SETTINGS_PATH)
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
+TEMPLATES.env.globals["config_fingerprint"] = (
+    lambda: review_task.config_fingerprint(settings_store.ai_config() or {})
+)
 TEMPLATES.env.globals["p"] = PRODUCT
 
 
@@ -319,6 +322,9 @@ def _drive_task(state: dict[str, Any], record: dict[str, Any], config: dict[str,
         review_task.save_task(st, expected)
 
     state = review_task.drive(state, record, build_model_client(config), config, save)
+    if state["status"] == "done" and not state.get("review_id"):
+        _save_completed_review(state)
+        return state
     expected = int(state["version"])
     state["version"] = expected + 1
     review_task.save_task(state, expected)
@@ -330,7 +336,7 @@ def _save_completed_review(state: dict[str, Any]) -> str:
         return str(state["review_id"])
     review = dict(state.get("result") or {})
     review["revision"] = 1
-    review_id = uuid4().hex[:12]
+    review_id = f"review-{state['task_id']}"
     store.save(
         "room-turn-review", "reviewed", review,
         {"status": "reviewed", "summary": review["summary"], "severity_label": review["severity_label"]},
@@ -384,6 +390,8 @@ async def review_start(request: Request, record_id: str):
         )
     try:
         config = settings_store.ai_config()
+        if config is None or str(form.get("config_fingerprint") or "") != review_task.config_fingerprint(config):
+            return PlainTextResponse("确认页已过期；请重新打开确认页后再发送。", status_code=409)
     except SettingsError as exc:
         return TEMPLATES.TemplateResponse(
             request, "review_consent.html",
@@ -474,6 +482,12 @@ def review_task_reconfirm(task_id: str):
 
 @app.post("/app/review-tasks/{task_id}/resume")
 def review_task_resume(task_id: str):
+    state = review_task.get_task(task_id)
+    if state is not None:
+        try:
+            review_task.resume_task(state)
+        except review_task.TaskConflict:
+            pass
     return review_task_advance(task_id)
 
 
