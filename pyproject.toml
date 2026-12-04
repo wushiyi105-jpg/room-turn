@@ -1,6 +1,6 @@
 [project]
 name = "room-turn"
-version = "0.1.10"
+version = "0.1.11"
 description = "退房到入住的客房清洁验收：按入住紧迫度排房，逐项检查、返工并交房。"
 readme = "README.md"
 requires-python = ">=3.10"
